@@ -5,6 +5,8 @@ local factory=assert(loadstring or load)
 local hooks, config, version = {}, true, "3.2.0"
 local tasks, removed, light, bad = {}, 0, 0, false
 local logs = {}
+local clock_offset = 0
+local function clock() return os.clock() + clock_offset end
 local function world()
     local w={valid=true}
     function w:IsValid() return self.valid end
@@ -42,6 +44,7 @@ OnUpdate=function(c) if c.refresh_queue then c:RefreshBuildGrid(nil) end end,
 RefreshGridPoint=function(c,x,z)
     local row=c.build_grid[x];local e=row and row[z]
     if e then e.hidden=false;c.checked=(c.checked or 0)+1 end
+    if c.after_refresh then c:after_refresh() end
 end,
 RefreshBuildGrid=function(c)
     while #c.refresh_queue>0 do local pt=table.remove(c.refresh_queue);c:RefreshGridPoint(pt[1],pt[2]) end
@@ -57,7 +60,7 @@ local function spawn(prefab)
     if bad then e._geo_replaced_anim=false end
     return e
 end
-GLOBAL={debug=debug,os=os,print=function(s) logs[#logs+1]=s end,SpawnPrefab=spawn,
+GLOBAL={debug=debug,os={clock=clock},print=function(s) logs[#logs+1]=s end,SpawnPrefab=spawn,
     TheWorld=world(),ThePlayer={HUD={}},require=function() return class end,
     KnownModIndex={GetModInfo=function() return {version=version} end}}
 function GetModConfigData() return config end
@@ -113,7 +116,9 @@ for i=1,25 do a.refresh_queue[i]={1,i};a.build_grid[1][i].hidden=true end
 assert(_G.spawned==0 and light==25)
 local first=a.build_grid[1][1];assert(first.prefab=="tile_outline" and first.hidden)
 a:RefreshBuildGrid(0);assert(#a.refresh_queue==25)
-a:RefreshBuildGrid(nil);assert(#a.refresh_queue>=21 and #a.refresh_queue<25)
+a.after_refresh=function(c) clock_offset=clock_offset+0.009;c.after_refresh=nil end
+a:RefreshBuildGrid(nil);assert(#a.refresh_queue==24)
+assert(not table.concat(logs, '\n'):find('refresh lento',1,true), 'slow refresh must not log inline')
 while #a.refresh_queue>0 do a:RefreshBuildGrid(nil) end
 assert(a.checked==25 and not first.hidden)
 a:RemoveBuildGrid();assert(first.valid and first.hidden and removed==0)
@@ -136,6 +141,7 @@ fallback:RemoveBuildGrid();assert(removed==38)
 local all=table.concat(logs,"\n")
 assert(all:find("grade executada",1,true))
 assert(all:find("reused=25",1,true))
+assert(tonumber(all:match("maxrefresh_batch=([%d.]+)ms")) >= 8, "report must retain a slow batch")
 local _, first_logs=all:gsub("grade executada","")
 local _, cycle_logs=all:gsub("ciclos=","")
 assert(first_logs==1 and cycle_logs==1, "diagnostic spam must not scale with cursor churn")

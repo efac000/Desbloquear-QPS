@@ -61,3 +61,7 @@ Ver QA_TERRENO_104_R5_VANILLA.md: confirmar log helpers ignorados, testar matriz
 ## Gate r6
 
 Ver QA_TERRENO_104_R6_NATIVO.md. Pool confirmado em ambiente real, benefício não comprovado. Ferramenta qa_native_terrain.py e teste em diretório temporário; validar baseline vanilla puro e DLL isolada com FPS iguais. Não publicar até prova de melhoria e regressão.
+
+## Triagem de modernização e diagnóstico de terreno
+
+Ver [matriz de auditoria e decisão de compatibilidade](MATRIZ_HYPERSHADE_QPS.md). A mudança em telemetria separa o máximo de um lote do tempo acumulado do ciclo e foi validada em simulação. Captura comparável no mundo afetado e gate de publicação seguem pendentes.

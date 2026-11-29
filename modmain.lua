@@ -2000,7 +2000,7 @@ do
         -- Diagnostic I/O must not scale with cursor recreation.
         local next_cycle_log = -1
         local cycles, total_reused, total_light, total_fallback = 0, 0, 0, 0
-        local max_build, max_remove, max_refresh = 0, 0, 0
+        local max_build, max_remove, max_refresh, max_batch = 0, 0, 0, 0
         local marker_failed = false
         log("[QPS TERRAIN r6] experimental habilitado")
         local function Report(key, message)
@@ -2127,8 +2127,8 @@ do
             local origin = UpdateOrigin(self.OnUpdate) or "externo/nao identificado"
             Report("hook_" .. origin, "GP 3.2.0: hook instalado; OnUpdate preservado=" .. origin)
             local oldrefresh = self.RefreshBuildGrid
-            local built, reused, created, fallback, checked = 0, 0, 0, 0, 0
-            local refresh_ms, build_ms, last_report = 0, 0, -100
+            local built, reused, created, fallback = 0, 0, 0, 0
+            local refresh_ms, build_ms, peak_batch_ms = 0, 0, 0
             local reported = false
             local function ReportGrid()
                 if not reported and built > 0 then
@@ -2155,15 +2155,11 @@ do
                     if #cmp.refresh_queue == 0 or clock() - start >= budget then break end
                     local coords = table.remove(cmp.refresh_queue)
                     cmp:RefreshGridPoint(coords[1], coords[2])
-                    checked = checked + 1
                 end
                 local elapsed = (clock() - start) * 1000
                 refresh_ms = refresh_ms + elapsed
                 ReportGrid()
-                if elapsed >= 8 and clock() - last_report >= 1 then
-                    last_report = clock()
-                    log(string.format("[QPS TERRAIN r6] refresh lento=%.2fms checked=%d", elapsed, checked))
-                end
+                peak_batch_ms = math.max(peak_batch_ms, elapsed)
             end
             self.BuildGridPoint = function(cmp, x, z, pt, ent)
                 if ent == nil and Eligible(cmp) and World() then
@@ -2216,18 +2212,19 @@ do
                     max_build = math.max(max_build, build_ms)
                     max_remove = math.max(max_remove, (clock() - start) * 1000)
                     max_refresh = math.max(max_refresh, refresh_ms)
+                    max_batch = math.max(max_batch, peak_batch_ms)
                     local now = clock()
                     if now >= next_cycle_log then
-                        log(string.format("[QPS TERRAIN r6] ciclos=%d reused=%d light=%d fallback=%d maxbuild=%.2fms maxremove=%.2fms maxrefresh_total=%.2fms pool=%d",
-                            cycles, total_reused, total_light, total_fallback, max_build, max_remove, max_refresh, #pool))
+                        log(string.format("[QPS TERRAIN r6] ciclos=%d reused=%d light=%d fallback=%d maxbuild=%.2fms maxremove=%.2fms maxrefresh_total=%.2fms maxrefresh_batch=%.2fms pool=%d",
+                            cycles, total_reused, total_light, total_fallback, max_build, max_remove, max_refresh, max_batch, #pool))
                         next_cycle_log = now + 5
                         cycles, total_reused, total_light, total_fallback = 0, 0, 0, 0
-                        max_build, max_remove, max_refresh = 0, 0, 0
+                        max_build, max_remove, max_refresh, max_batch = 0, 0, 0, 0
                     end
                 end
                 if had then
                     reported = false
-                    built, reused, created, fallback, checked, build_ms, refresh_ms = 0, 0, 0, 0, 0, 0, 0
+                    built, reused, created, fallback, peak_batch_ms, build_ms, refresh_ms = 0, 0, 0, 0, 0, 0, 0
                 end
                 return ret
             end
