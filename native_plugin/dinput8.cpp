@@ -283,6 +283,8 @@ std::atomic<uint32_t> g_lastGcUs{0};
 std::atomic<int32_t>  g_lastGcKb{0};
 std::atomic<uint32_t> g_lastTexUploadUs{0};
 std::atomic<uint32_t> g_hitchPendingCount{0};
+std::atomic<bool> g_traceEglSwap{false};
+std::atomic<int64_t> g_peakEglSwapTicks{0};
 std::atomic<uint32_t> g_hitchPeakUs{0};
 std::atomic<uint32_t> g_hitchAnimUs{0};
 std::atomic<uint32_t> g_hitchAnimEnts{0};
@@ -3972,7 +3974,18 @@ static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
                    currentOverride ? 1 : 0);
         }
     }
-    return g_origEglSwapBuffers ? g_origEglSwapBuffers(display, surface) : 0;
+    if (!g_origEglSwapBuffers) return 0;
+    if (!g_traceEglSwap.load(std::memory_order_relaxed)) {
+        return g_origEglSwapBuffers(display, surface);
+    }
+    const int64_t start = NowQpc();
+    const int result = g_origEglSwapBuffers(display, surface);
+    const int64_t elapsed = NowQpc() - start;
+    int64_t peak = g_peakEglSwapTicks.load(std::memory_order_relaxed);
+    while (elapsed > peak && !g_peakEglSwapTicks.compare_exchange_weak(
+               peak, elapsed, std::memory_order_relaxed)) {
+    }
+    return result;
 }
 
 static void InstallGlIatHooks() {
@@ -4503,6 +4516,8 @@ DWORD WINAPI WorkerProc(LPVOID) {
     bool optUnsynced = ReadIniInt(L"OPTIMIZE", L"force_unsynced_presentation", 0) != 0;
     bool optSmoothGc = ReadIniInt(L"OPTIMIZE", L"smooth_lua_gc", 1) != 0;
     bool optFastSpatial = ReadIniInt(L"OPTIMIZE", L"fast_spatial_query", 1) != 0;
+    g_traceEglSwap.store(ReadIniInt(L"DIAGNOSTICS", L"trace_egl_swap", 0) != 0,
+                         std::memory_order_relaxed);
     bool optTexTimeSlice = ReadIniInt(L"OPTIMIZE", L"timeslice_tex_upload", 1) != 0;
     int  optAniso = ReadIniInt(L"VISUAL", L"anisotropic_filter", 1);
     if (optAniso < 1) optAniso = 1;
@@ -4709,6 +4724,11 @@ DWORD WINAPI WorkerProc(LPVOID) {
                 const LONG64 texSl = InterlockedCompareExchange64(&g_texUploadSlices, 0, 0);
                 double avgFps = 0.0, low1Fps = 0.0, p99Ms = 0.0, jitterMs = 0.0;
                 g_frameRing.ComputeStats(avgFps, low1Fps, p99Ms, jitterMs);
+                const int64_t swapTicks = g_peakEglSwapTicks.exchange(0, std::memory_order_relaxed);
+                if (swapTicks > 0) {
+                    LogMsg("[PRESENT] maxEglSwapSinceLastHitchReport=%.2fms",
+                           static_cast<double>(swapTicks) * g_qpcToUs * 0.001);
+                }
                 LogMsg("[Hitch] peak=%.1fms (cnt=%u | avg=%.0f 1%%L=%.0f p99=%.1fms) | anim=%.2fms (ents=%u bones=%u shed=%u) | gc=%.2fms (kb=%d full=%lld) | tex=%.2fms (up=%lld slice=%lld) | spatial=%lld",
                        static_cast<double>(peakUs) * 0.001, hCnt, avgFps, low1Fps, p99Ms,
                        static_cast<double>(aUs) * 0.001, aEnts, aBones, aShed,
