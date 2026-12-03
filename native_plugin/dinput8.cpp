@@ -196,7 +196,6 @@ uint8_t* g_unzTrampoline = nullptr;
 AnimGetFrame_t g_origAnimGetFrame = nullptr;
 uint8_t* g_animRelayStubMain = nullptr;
 uint8_t* g_animRelayStubOverlay = nullptr;
-uint8_t* g_animRelayStubUI = nullptr;
 LuaGc_t g_luaGc = nullptr;
 SetGcBudget_t g_setGcBudget = nullptr;
 LuaOpenLibs_t g_origLuaOpenLibs = nullptr;
@@ -1200,7 +1199,7 @@ struct EntityAnimTrack {
 
 // Render-only 240FPS Entity World-Position Interpolation Track (per persistentAnimNode)
 // Eliminates discrete 15Hz/30Hz/60Hz sawtooth/judder for Lag-Comp-OFF player, ALL monsters,
-// remote players, and projectiles — while auto-bypassing continuous 240FPS Bullet physics
+// remote players, and projectiles â€” while auto-bypassing continuous 240FPS Bullet physics
 // (Lag-Comp-ON local player) with 0.0ms added latency!
 struct EntityPosTrack {
     uintptr_t entity_key = 0;
@@ -1220,7 +1219,7 @@ struct EntityPosTrack {
 
 constexpr size_t kTrackSlots = 8192;
 
-enum class AnimChannel : uint8_t { Main = 0, Overlay = 1, UI = 2 };
+enum class AnimChannel : uint8_t { Main = 0, Overlay = 1 };
 
 struct ThreadLocalAnimState {
     // Compact L1-hot fixed-array ring pools (verified AnimRenderer::Render @ 0x1400F4920..0x1400F59C6
@@ -1229,8 +1228,6 @@ struct ThreadLocalAnimState {
     uint32_t mainRing = 0;
     AnimBufferSlot overlaySlots[8];
     uint32_t overlayRing = 0;
-    AnimBufferSlot uiSlots[2];
-    uint32_t uiRing = 0;
     std::vector<EntityAnimTrack> tracks;
     std::vector<EntityPosTrack> posTracks;
 
@@ -1256,8 +1253,7 @@ struct ThreadLocalAnimState {
 
     AnimBufferSlot& NextSlot(AnimChannel ch) {
         if (ch == AnimChannel::Main) return mainSlots[(mainRing++) & 1u];
-        if (ch == AnimChannel::Overlay) return overlaySlots[(overlayRing++) & 7u];
-        return uiSlots[(uiRing++) & 1u];
+        return overlaySlots[(overlayRing++) & 7u];
     }
 
     void FlushCounters() {
@@ -1656,7 +1652,7 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
 
     // Level-2 Swarm Hitch Guard: under extreme 500+ entity storms, gracefully shed excess skeletal
     // bone blending for this frame while keeping 100% 240FPS world-position interpolation active!
-    if (tls.frameShedLevel >= 2 && channel != AnimChannel::UI) {
+    if (tls.frameShedLevel >= 2) {
         ++tls.frameShedCount;
         ++tls.batchShedFrames;
         return discreteFrame();
@@ -1700,7 +1696,7 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
     bufSlot.frame.elements = bufSlot.elems;
     memcpy(bufSlot.elems, f0.elements, n0 * sizeof(AnimElement));
 
-    const bool fastOnly = (tls.frameShedLevel >= 1 && channel != AnimChannel::UI);
+    const bool fastOnly = (tls.frameShedLevel >= 1);
     const bool useHash = (n0 > 4 && n1 <= kMaxAnimElements);
 
     // L1-resident O(N) stack hash table + duplicate-bucket spatial nearest-neighbor guard.
@@ -1954,10 +1950,6 @@ extern "C" const void* FastInterpGetFrameMain(const void* animPtr, int32_t playM
                               AnimChannel::Main, &tls, nowQpc);
 }
 
-extern "C" const void* FastInterpGetFrameUI(const void* animPtr, int32_t playMode, float time, const void* persistentAnimNode) {
-    return InterpGetFrameCore(animPtr, playMode, time, reinterpret_cast<uintptr_t>(persistentAnimNode), AnimChannel::UI);
-}
-
 extern "C" const void* FastInterpGetFrameOverlay(const void* animPtr, int32_t playMode, float time, const void* overlayItem) {
     uintptr_t baseKey = (g_tlsLastParentKey != 0) ? g_tlsLastParentKey : reinterpret_cast<uintptr_t>(overlayItem);
     uintptr_t childKey = (baseKey ^ (reinterpret_cast<uintptr_t>(animPtr) * 0x9E3779B97F4A7C15ULL)) | 1ULL;
@@ -2082,12 +2074,7 @@ void PrepareSkeletalAnimTweenHooks(std::vector<PendingCodePatch>& patches, uint8
         QueueAnimCallsiteHook(patches, cs, "Overlay AnimRenderer", g_animRelayStubOverlay, reinterpret_cast<const void*>(&FastInterpGetFrameOverlay), false);
     }
 
-    // 3. UI / AnimNode Render (0x1400F3135): rbx is persistent AnimNode* directly!
-    constexpr uint8_t kPreUI[]  = { 0x8B, 0x93, 0x14, 0x01, 0x00, 0x00, 0xF3, 0x0F, 0x10, 0x93, 0x18, 0x01, 0x00, 0x00, 0xE8 };
-    constexpr uint8_t kPostUI[] = { 0x48, 0x8B, 0xE8, 0x48, 0x85, 0xC0, 0x0F, 0x84 };
-    if (uint8_t* cs = FindMaskedCallsite(textStart, textSize, kPreUI, sizeof(kPreUI), kPostUI, sizeof(kPostUI))) {
-        QueueAnimCallsiteHook(patches, cs, "UI/AnimNode Renderer", g_animRelayStubUI, reinterpret_cast<const void*>(&FastInterpGetFrameUI), false);
-    }
+    // UIAnim meters use SetPercent to select discrete frames. Leave UI sampling to the engine.
 }
 
 void PrepareVectorMemsetPatch(std::vector<PendingCodePatch>& patches, uint8_t* textStart, size_t textSize) {
@@ -2625,7 +2612,7 @@ extern "C" void HookFrameLimiterWait(FrameLimiterObj* fl, uint8_t /*bSleep*/) {
             g_frameRing.Push(static_cast<float>(frameUs));
 
             // Promote to active gameplay ONLY on genuine 3D world activity (prevents Main Menu animated
-            // puppet — orientMode=8, pos240=0, spatial=0 — from triggering gameplay throttling/hitch logs).
+            // puppet â€” orientMode=8, pos240=0, spatial=0 â€” from triggering gameplay throttling/hitch logs).
             if (g_inGameplay.load(std::memory_order_relaxed) == 0) {
                 const int64_t dPos = InterlockedCompareExchange64(&g_worldPosInterpCount, 0, 0) -
                                      g_vmBaseWorldPos.load(std::memory_order_relaxed);

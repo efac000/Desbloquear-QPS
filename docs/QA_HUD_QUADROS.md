@@ -1,0 +1,7 @@
+# QA nativo — quadros dos medidores de fome e sanidade
+
+Em 03/12/2026, vídeo de 02/12 às 21:51 mostrou os medidores de fome e sanidade com HUD modificado. O log mais recente registra Combined Status 1.9.8 e Victorian HUD 7.3, mas pertence a outra sessão. Nos scripts vanilla da instalação, Badge:SetPercent posiciona animações UIAnim em quadros discretos para anim, meter e frame. HungerBadge usa o caminho de Badge e SanityBadge também aplica SetPercent ao topper. O código da DLL enviava as amostras do renderer UI/AnimNode à mesma interpolação usada no mundo. Esse caminho é uma hipótese verificável para a oscilação visual.
+
+A candidata mantém a chamada original do jogo no renderer UI/AnimNode e preserva os hooks Main World e Overlay, inclusive o guard ALT_RENDERPATH. Removidos o relay e os buffers exclusivos da UI. Nenhuma mudança em widgets, valores de fome/sanidade, opções Lua ou animação do mundo. O teste de política do renderer falhou com o hook UI presente e passou após removê-lo. A suíte estática e o build MinGW passaram.
+
+DLL experimental: SHA-256 419808f60a1054676a183da0a097a1f3f91a75481df5b3a6dd692379bbed97c3. Instalada somente no laboratório. Backup em work/terrain-lab/before-hud-native-frames. A publicação e a DLL da Steam continuam fora desta alteração. Aceite pendente: A/B em jogo com os mesmos mods de HUD, alternando recuperação e redução de fome/sanidade e comparando com a DLL anterior. Verificar também pulsos, setas e HUD vanilla.

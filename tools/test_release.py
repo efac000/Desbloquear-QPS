@@ -65,6 +65,8 @@ sha=hashlib.sha256(raw).hexdigest()
 assert sha=="ac60fd192f0fc8632b9c06c1ff7d8bf1afadf00151695ce0920ee77a99f949d5",sha
 cpp=(ROOT/"native_plugin"/"dinput8.cpp").read_text(encoding="utf-8")
 assert "HookHsEglSwapInterval" in cpp
+assert "FastInterpGetFrameUI" not in cpp, "UIAnim meters must keep native frames"
+assert "Main World AnimRenderer" in cpp and "Overlay AnimRenderer" in cpp
 assert "PrepareLibdeflateUnzHook(patches, textStart, textSize)" not in cpp
 assert "PrepareFastInflatePatch(patches, textStart, textSize)" not in cpp
 assert "legacy acceleration flags ignored" in cpp
