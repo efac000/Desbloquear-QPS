@@ -196,7 +196,6 @@ uint8_t* g_unzTrampoline = nullptr;
 AnimGetFrame_t g_origAnimGetFrame = nullptr;
 uint8_t* g_animRelayStubMain = nullptr;
 uint8_t* g_animRelayStubOverlay = nullptr;
-uint8_t* g_animRelayStubUI = nullptr;
 LuaGc_t g_luaGc = nullptr;
 SetGcBudget_t g_setGcBudget = nullptr;
 LuaOpenLibs_t g_origLuaOpenLibs = nullptr;
@@ -283,6 +282,8 @@ std::atomic<uint32_t> g_lastGcUs{0};
 std::atomic<int32_t>  g_lastGcKb{0};
 std::atomic<uint32_t> g_lastTexUploadUs{0};
 std::atomic<uint32_t> g_hitchPendingCount{0};
+std::atomic<bool> g_traceEglSwap{false};
+std::atomic<int64_t> g_peakEglSwapTicks{0};
 std::atomic<uint32_t> g_hitchPeakUs{0};
 std::atomic<uint32_t> g_hitchAnimUs{0};
 std::atomic<uint32_t> g_hitchAnimEnts{0};
@@ -1198,7 +1199,7 @@ struct EntityAnimTrack {
 
 // Render-only 240FPS Entity World-Position Interpolation Track (per persistentAnimNode)
 // Eliminates discrete 15Hz/30Hz/60Hz sawtooth/judder for Lag-Comp-OFF player, ALL monsters,
-// remote players, and projectiles — while auto-bypassing continuous 240FPS Bullet physics
+// remote players, and projectiles â€” while auto-bypassing continuous 240FPS Bullet physics
 // (Lag-Comp-ON local player) with 0.0ms added latency!
 struct EntityPosTrack {
     uintptr_t entity_key = 0;
@@ -1218,7 +1219,7 @@ struct EntityPosTrack {
 
 constexpr size_t kTrackSlots = 8192;
 
-enum class AnimChannel : uint8_t { Main = 0, Overlay = 1, UI = 2 };
+enum class AnimChannel : uint8_t { Main = 0, Overlay = 1 };
 
 struct ThreadLocalAnimState {
     // Compact L1-hot fixed-array ring pools (verified AnimRenderer::Render @ 0x1400F4920..0x1400F59C6
@@ -1227,8 +1228,6 @@ struct ThreadLocalAnimState {
     uint32_t mainRing = 0;
     AnimBufferSlot overlaySlots[8];
     uint32_t overlayRing = 0;
-    AnimBufferSlot uiSlots[2];
-    uint32_t uiRing = 0;
     std::vector<EntityAnimTrack> tracks;
     std::vector<EntityPosTrack> posTracks;
 
@@ -1254,8 +1253,7 @@ struct ThreadLocalAnimState {
 
     AnimBufferSlot& NextSlot(AnimChannel ch) {
         if (ch == AnimChannel::Main) return mainSlots[(mainRing++) & 1u];
-        if (ch == AnimChannel::Overlay) return overlaySlots[(overlayRing++) & 7u];
-        return uiSlots[(uiRing++) & 1u];
+        return overlaySlots[(overlayRing++) & 7u];
     }
 
     void FlushCounters() {
@@ -1654,7 +1652,7 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
 
     // Level-2 Swarm Hitch Guard: under extreme 500+ entity storms, gracefully shed excess skeletal
     // bone blending for this frame while keeping 100% 240FPS world-position interpolation active!
-    if (tls.frameShedLevel >= 2 && channel != AnimChannel::UI) {
+    if (tls.frameShedLevel >= 2) {
         ++tls.frameShedCount;
         ++tls.batchShedFrames;
         return discreteFrame();
@@ -1698,7 +1696,7 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
     bufSlot.frame.elements = bufSlot.elems;
     memcpy(bufSlot.elems, f0.elements, n0 * sizeof(AnimElement));
 
-    const bool fastOnly = (tls.frameShedLevel >= 1 && channel != AnimChannel::UI);
+    const bool fastOnly = (tls.frameShedLevel >= 1);
     const bool useHash = (n0 > 4 && n1 <= kMaxAnimElements);
 
     // L1-resident O(N) stack hash table + duplicate-bucket spatial nearest-neighbor guard.
@@ -1952,10 +1950,6 @@ extern "C" const void* FastInterpGetFrameMain(const void* animPtr, int32_t playM
                               AnimChannel::Main, &tls, nowQpc);
 }
 
-extern "C" const void* FastInterpGetFrameUI(const void* animPtr, int32_t playMode, float time, const void* persistentAnimNode) {
-    return InterpGetFrameCore(animPtr, playMode, time, reinterpret_cast<uintptr_t>(persistentAnimNode), AnimChannel::UI);
-}
-
 extern "C" const void* FastInterpGetFrameOverlay(const void* animPtr, int32_t playMode, float time, const void* overlayItem) {
     uintptr_t baseKey = (g_tlsLastParentKey != 0) ? g_tlsLastParentKey : reinterpret_cast<uintptr_t>(overlayItem);
     uintptr_t childKey = (baseKey ^ (reinterpret_cast<uintptr_t>(animPtr) * 0x9E3779B97F4A7C15ULL)) | 1ULL;
@@ -2080,12 +2074,7 @@ void PrepareSkeletalAnimTweenHooks(std::vector<PendingCodePatch>& patches, uint8
         QueueAnimCallsiteHook(patches, cs, "Overlay AnimRenderer", g_animRelayStubOverlay, reinterpret_cast<const void*>(&FastInterpGetFrameOverlay), false);
     }
 
-    // 3. UI / AnimNode Render (0x1400F3135): rbx is persistent AnimNode* directly!
-    constexpr uint8_t kPreUI[]  = { 0x8B, 0x93, 0x14, 0x01, 0x00, 0x00, 0xF3, 0x0F, 0x10, 0x93, 0x18, 0x01, 0x00, 0x00, 0xE8 };
-    constexpr uint8_t kPostUI[] = { 0x48, 0x8B, 0xE8, 0x48, 0x85, 0xC0, 0x0F, 0x84 };
-    if (uint8_t* cs = FindMaskedCallsite(textStart, textSize, kPreUI, sizeof(kPreUI), kPostUI, sizeof(kPostUI))) {
-        QueueAnimCallsiteHook(patches, cs, "UI/AnimNode Renderer", g_animRelayStubUI, reinterpret_cast<const void*>(&FastInterpGetFrameUI), false);
-    }
+    // UIAnim meters use SetPercent to select discrete frames. Leave UI sampling to the engine.
 }
 
 void PrepareVectorMemsetPatch(std::vector<PendingCodePatch>& patches, uint8_t* textStart, size_t textSize) {
@@ -2623,7 +2612,7 @@ extern "C" void HookFrameLimiterWait(FrameLimiterObj* fl, uint8_t /*bSleep*/) {
             g_frameRing.Push(static_cast<float>(frameUs));
 
             // Promote to active gameplay ONLY on genuine 3D world activity (prevents Main Menu animated
-            // puppet — orientMode=8, pos240=0, spatial=0 — from triggering gameplay throttling/hitch logs).
+            // puppet â€” orientMode=8, pos240=0, spatial=0 â€” from triggering gameplay throttling/hitch logs).
             if (g_inGameplay.load(std::memory_order_relaxed) == 0) {
                 const int64_t dPos = InterlockedCompareExchange64(&g_worldPosInterpCount, 0, 0) -
                                      g_vmBaseWorldPos.load(std::memory_order_relaxed);
@@ -3972,7 +3961,18 @@ static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
                    currentOverride ? 1 : 0);
         }
     }
-    return g_origEglSwapBuffers ? g_origEglSwapBuffers(display, surface) : 0;
+    if (!g_origEglSwapBuffers) return 0;
+    if (!g_traceEglSwap.load(std::memory_order_relaxed)) {
+        return g_origEglSwapBuffers(display, surface);
+    }
+    const int64_t start = NowQpc();
+    const int result = g_origEglSwapBuffers(display, surface);
+    const int64_t elapsed = NowQpc() - start;
+    int64_t peak = g_peakEglSwapTicks.load(std::memory_order_relaxed);
+    while (elapsed > peak && !g_peakEglSwapTicks.compare_exchange_weak(
+               peak, elapsed, std::memory_order_relaxed)) {
+    }
+    return result;
 }
 
 static void InstallGlIatHooks() {
@@ -4503,6 +4503,8 @@ DWORD WINAPI WorkerProc(LPVOID) {
     bool optUnsynced = ReadIniInt(L"OPTIMIZE", L"force_unsynced_presentation", 0) != 0;
     bool optSmoothGc = ReadIniInt(L"OPTIMIZE", L"smooth_lua_gc", 1) != 0;
     bool optFastSpatial = ReadIniInt(L"OPTIMIZE", L"fast_spatial_query", 1) != 0;
+    g_traceEglSwap.store(ReadIniInt(L"DIAGNOSTICS", L"trace_egl_swap", 0) != 0,
+                         std::memory_order_relaxed);
     bool optTexTimeSlice = ReadIniInt(L"OPTIMIZE", L"timeslice_tex_upload", 1) != 0;
     int  optAniso = ReadIniInt(L"VISUAL", L"anisotropic_filter", 1);
     if (optAniso < 1) optAniso = 1;
@@ -4618,7 +4620,10 @@ DWORD WINAPI WorkerProc(LPVOID) {
     uint64_t lastIniTime = GetFileModTime(g_iniPath);
     uint64_t lastModTime = 0;
     std::wstring modBridgePath;
-    if (FindNewestModBridgeFile(modBridgePath, lastModTime)) {
+    // Isolated QA can keep the INI authoritative without reading another profile.
+    const bool legacyModBridge = ReadIniInt(L"FPS", L"legacy_mod_bridge", 1) != 0;
+    if (!legacyModBridge) LogMsg("Legacy Documents mod bridge disabled by dst_fps.ini.");
+    if (legacyModBridge && FindNewestModBridgeFile(modBridgePath, lastModTime)) {
         int mFps = 0, mSkel = 1;
         bool hFps = false, hSkel = false;
         if (ParseModBridgeFile(modBridgePath, mFps, hFps, mSkel, hSkel)) {
@@ -4706,6 +4711,11 @@ DWORD WINAPI WorkerProc(LPVOID) {
                 const LONG64 texSl = InterlockedCompareExchange64(&g_texUploadSlices, 0, 0);
                 double avgFps = 0.0, low1Fps = 0.0, p99Ms = 0.0, jitterMs = 0.0;
                 g_frameRing.ComputeStats(avgFps, low1Fps, p99Ms, jitterMs);
+                const int64_t swapTicks = g_peakEglSwapTicks.exchange(0, std::memory_order_relaxed);
+                if (swapTicks > 0) {
+                    LogMsg("[PRESENT] maxEglSwapSinceLastHitchReport=%.2fms",
+                           static_cast<double>(swapTicks) * g_qpcToUs * 0.001);
+                }
                 LogMsg("[Hitch] peak=%.1fms (cnt=%u | avg=%.0f 1%%L=%.0f p99=%.1fms) | anim=%.2fms (ents=%u bones=%u shed=%u) | gc=%.2fms (kb=%d full=%lld) | tex=%.2fms (up=%lld slice=%lld) | spatial=%lld",
                        static_cast<double>(peakUs) * 0.001, hCnt, avgFps, low1Fps, p99Ms,
                        static_cast<double>(aUs) * 0.001, aEnts, aBones, aShed,
@@ -4755,6 +4765,8 @@ DWORD WINAPI WorkerProc(LPVOID) {
             }
             continue;
         }
+
+        if (!legacyModBridge) continue;
 
         std::wstring curModPath;
         uint64_t curModTime = 0;
