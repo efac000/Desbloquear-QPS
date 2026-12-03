@@ -145,10 +145,10 @@ print("PASS: textos da edição PT-BR / sandbox do modinfo / guias de instalaç�
 # Página estática de download (publicação via GitHub Pages em main/docs).
 site=(ROOT/"docs"/"index.html").read_text(encoding="utf-8")
 assert '<html lang="pt-BR">' in site
-assert "Versão atual: v1.0.3" in site
+assert "Complemento DLL: v1.0.4-hud.1" in site
 assert "Desbloquear-QPS-DLL-Windows-x64.zip" in site
-assert "releases/download/v1.0.3/dinput8.dll" in site
-assert "releases/download/v1.0.3/dst_fps.ini" in site
+assert "releases/download/v1.0.4-hud.1/dinput8.dll" in site
+assert "releases/download/v1.0.4-hud.1/dst_fps.ini" in site
 assert "Instale em 3 passos" in site
 assert "ATENÇÃO: A DLL É NECESSÁRIA" in site
 assert "border:2px solid #f16d72" in site
@@ -179,12 +179,13 @@ class SiteLinks(HTMLParser):
             self.links.append(dict(attrs))
 links=SiteLinks()
 links.feed(site)
-version=re.search(r'v(\d+\.\d+\.\d+)</span>',site).group(1)
+version=re.search(r'v(\d+\.\d+\.\d+(?:-[\w.]+)?)</span>',site).group(1)
 base="https://github.com/efac000/Desbloquear-QPS/releases/download/v"+version+"/"
 primary=[a["href"] for a in links.links if "btn-main" in a.get("class","").split()]
 assert primary==[base+"Desbloquear-QPS-DLL-Windows-x64.zip"],primary
-for name in ["dinput8.dll","dst_fps.ini","Desbloquear-QPS-v"+version+"-Completo.zip"]:
+for name in ["dinput8.dll","dst_fps.ini"]:
     assert any(a.get("href")==base+name for a in links.links),name
+assert "releases/download/v1.0.3/Desbloquear-QPS-v1.0.3-Completo.zip" in site
 assert not any("raw.githubusercontent.com" in a.get("href","") for a in links.links)
 assert "releases/latest" not in site.split("<script>")[-1] or "<script>" not in site
 assert "fetch(" not in site, "Dynamic version must not diverge from pinned assets"
