@@ -1,12 +1,10 @@
-> **Branch de QA 1.0.5 - NAO PUBLICADA.** Os links oficiais abaixo continuam apontando para a release publica 1.0.3. O instalador candidato nao altera o cache da Steam; atualize o item pela Workshop. Consulte docs/QA_QPS_105_20261207.md antes de instalar a candidata.
-
 # Desbloquear QPS
 
 <img src="icone-workshop-512.png" width="148" alt="Ícone do Desbloquear QPS: chave inglesa apertando um parafuso">
 
-**Versão 1.0.3 • Português brasileiro • Don't Starve Together • Windows 64 bits**
+**Versão 1.0.5 • Português brasileiro • Don't Starve Together • Windows 64 bits**
 
-Atualização 1.0.3: remove o cache de metadados dos mods que podia manter versões vazias depois do download. A DLL nativa 1.0.1 continua ativa; o instalador corrige também o bloco conhecido do próprio mod QPS na Workshop, com backup.  mantém a descompactação ZIP/zlib original do DST mesmo com INI antigo. Corrige uma possível causa local de erros de mods ausentes; não contorna versões realmente incompatíveis.
+Atualização 1.0.5: quadros discretos nos medidores, controle EGL/VSync, restauração dos ganhos da câmera e instalador com verificação SHA-256. O instalador preserva o INI e não altera o cache da Workshop. A descompactação ZIP/zlib permanece original do jogo.
 
 Edição mantida por **café**. Desbloqueia a seleção de FPS do DST, oferece interpolação visual, ajustes de câmera e menus, opções de desempenho e carregamento. O limite de 144 FPS foi corrigido na DLL desta edição por meio do controle de apresentação EGL.
 
@@ -22,7 +20,7 @@ A página mostra automaticamente a versão atual, um botão grande para **Baixar
 
 **Assinou o Desbloquear QPS pela Steam Workshop?** Instale somente a DLL.
 
-1. [Baixe o ZIP pequeno (DLL + INI)](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/Desbloquear-QPS-DLL-Windows-x64.zip) e extraia todos os arquivos.
+1. [Baixe o ZIP pequeno (DLL + INI)](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/Desbloquear-QPS-DLL-Windows-x64.zip) e extraia todos os arquivos.
 2. Abra a pasta extraída Desbloquear QPS e dê dois cliques em **INSTALAR DLL.bat**. Confirme a autorização do Windows, se for solicitada.
 
 Pronto! O instalador encontra a pasta do DST, coloca somente os arquivos nativos necessários, preserva o INI e faz backups. **Não instala uma segunda cópia do mod.** Se já existir outra DLL diferente, para por segurança. Feche o jogo antes de executar.
@@ -33,9 +31,9 @@ Sem comandos ou PowerShell. Consulte o [guia simples](docs/BAIXAR_DLL.md) para m
 
 **Já assinou o Desbloquear QPS na Steam? Não instale o mod outra vez. Baixe apenas a DLL.**
 
-**[BAIXAR ZIP PEQUENO — DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/Desbloquear-QPS-DLL-Windows-x64.zip)**
+**[BAIXAR ZIP PEQUENO — DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/Desbloquear-QPS-DLL-Windows-x64.zip)**
 
-Prefere os arquivos separados? [Baixar dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/dinput8.dll) · [Baixar dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/dst_fps.ini).
+Prefere os arquivos separados? [Baixar dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/dinput8.dll) · [Baixar dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/dst_fps.ini).
 
 **Instalação manual em três passos:**
 
@@ -50,8 +48,8 @@ Prefere os arquivos separados? [Baixar dinput8.dll](https://github.com/efac000/D
 ## Outros downloads
 
 - **[Versão completa com DLL e instalador](https://github.com/efac000/Desbloquear-QPS/releases/latest)** — indicada para todos os jogadores do Windows 64 bits.
-- [Pacote completo armazenado no repositório](pacotes/Desbloquear-QPS-v1.0.3-Completo.zip).
-- [Pacote exclusivo para Steam Workshop](pacotes/Desbloquear-QPS-v1.0.3-Workshop.zip).
+- [Pacote completo armazenado no repositório](pacotes/Desbloquear-QPS-v1.0.5-Completo.zip).
+- [Pacote exclusivo para Steam Workshop](pacotes/Desbloquear-QPS-v1.0.5-Workshop.zip).
 - [Ícone da Workshop, 512 × 512](icone-workshop-512.png).
 
 O pacote completo contém os arquivos do mod, a DLL `dinput8.dll`, o arquivo `dst_fps.ini`, o instalador opcional e a documentação.
@@ -119,7 +117,7 @@ Se o jogo está em outra unidade, acrescente `-PastaJogo "D:\SteamLibrary\steama
 
 ## Para quem vai publicar na Workshop
 
-Use somente o [pacote da Workshop](pacotes/Desbloquear-QPS-v1.0.3-Workshop.zip) e a imagem `icone-workshop-512.png`. **Não publique o código C++, os pacotes ZIP, os arquivos de compilação nem a DLL dentro do item Workshop.** Inclua na descrição o link para instalar a DLL a partir deste repositório. Veja [o roteiro de publicação e texto pronto](docs/PUBLICACAO_WORKSHOP.md).
+Use somente o [pacote da Workshop](pacotes/Desbloquear-QPS-v1.0.5-Workshop.zip) e a imagem `icone-workshop-512.png`. **Não publique o código C++, os pacotes ZIP, os arquivos de compilação nem a DLL dentro do item Workshop.** Inclua na descrição o link para instalar a DLL a partir deste repositório. Veja [o roteiro de publicação e texto pronto](docs/PUBLICACAO_WORKSHOP.md).
 
 ## Compatibilidade, autoria e licenças
 

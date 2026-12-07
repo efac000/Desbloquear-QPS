@@ -1,9 +1,9 @@
-CANDIDATA 1.0.5 (QA, NAO PUBLICADA): DLL nova, SHA-256 1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2.
+ATUALIZACAO 1.0.5: DLL nova, SHA-256 1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2.
 Feche todos os processos DST. Use o ZIP inteiro desta revisao; um BAT antigo instala a DLL antiga contida nele. O INI atual e preservado. Nao misture com HyperSmooth Pure/Pro.
 
 ATUALIZACAO 1.0.3: o BAT confirma em verde a instalacao, atualizacao ou DLL ja atualizada. A DLL nativa e a mesma da versao 1.0.2.
 
-ATUALIZACAO 1.0.2: feche o DST, extraia todo o ZIP e execute INSTALAR DLL.bat. Historico: aquela versao podia corrigir o cache. Na candidata 1.0.5 o instalador nao altera arquivos da Workshop. Atualize o mod pela Steam.
+ATUALIZACAO 1.0.2: feche o DST, extraia todo o ZIP e execute INSTALAR DLL.bat. Historico: aquela versao podia corrigir o cache. Na versao 1.0.5 o instalador nao altera arquivos da Workshop. Atualize o mod pela Steam.
 
 INSTALACAO AUTOMATICA — DESBLOQUEAR QPS
 

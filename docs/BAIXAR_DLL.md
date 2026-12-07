@@ -1,10 +1,10 @@
 ## Mais fácil: baixar, extrair e executar
 
-1. Baixe o [ZIP pequeno com DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/Desbloquear-QPS-DLL-Windows-x64.zip).
+1. Baixe o [ZIP pequeno com DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/Desbloquear-QPS-DLL-Windows-x64.zip).
 2. Extraia o ZIP completo, abra a pasta Desbloquear QPS e dê **dois cliques no arquivo INSTALAR DLL.bat**.
 3. Depois da mensagem de sucesso, abra o DST e habilite o mod nos Mods de Cliente.
 
-O instalador encontra automaticamente a pasta do jogo e solicita permissão de administrador apenas quando necessária. Ele preserva o INI e interrompe se encontrar outra DLL diferente. Feche o jogo antes de executar.
+O instalador verifica a DLL e preserva o cache da Steam. Atualize o mod pela Workshop e use somente Desbloquear QPS, sem HyperSmooth Pure ou Pro. O instalador encontra automaticamente a pasta do jogo e solicita permissão de administrador apenas quando necessária. Ele preserva o INI e interrompe se encontrar outra DLL diferente. Feche o jogo antes de executar.
 
 **A instalação manual mostrada abaixo é opcional.**
 
@@ -14,9 +14,9 @@ Esta página é para quem **já assinou o mod pela Steam Workshop**. Você preci
 
 ## Baixar
 
-**[DOWNLOAD — DLL + INI (ZIP pequeno)](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/Desbloquear-QPS-DLL-Windows-x64.zip)**
+**[DOWNLOAD — DLL + INI (ZIP pequeno)](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/Desbloquear-QPS-DLL-Windows-x64.zip)**
 
-Links individuais: [dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/dinput8.dll) · [dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/latest/download/dst_fps.ini).
+Links individuais: [dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/dinput8.dll) · [dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/dst_fps.ini).
 
 ## Instalar manualmente
 

@@ -1,10 +1,10 @@
-# 1.0.5 ? candidata interna (07/12/2026, NO-GO para publicacao)
+# 1.0.5 - atualizacao autorizada em 07/12/2026
 
 - DLL: modos de animacao por percentual usam amostragem nativa discreta, sem interpolacao; mantem exclusao anterior de UIAnim.
 - EGL: revalida intervalo por contexto, superficie, geracao e alteracao de FPS; preserva ponteiros originais antes do hook.
 - Lua: restaura ganhos de camera inclusive quando a chamada original falha.
 - Instalador: reconhece hashes das DLLs QPS anteriores verificadas, conserva INI, bloqueia processos DST ativos e DLL desconhecida.
-- Testes estaticos e simulados aprovados; flicker visual e crash de encerramento nao homologados. Nao publicado.
+- CI Windows/Linux aprovada. Autor testou a DLL e o mod local 1.0.5, com encerramento normal confirmado no log. A estabilidade em todos os cenarios nao foi demonstrada.
 - HyperCore excluido. Referencias HyperSmooth MIT preservadas.
 
 # 1.0.4 - candidata (não publicada)
