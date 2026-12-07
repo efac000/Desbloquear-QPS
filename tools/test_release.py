@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 info=(ROOT/"modinfo.lua").read_text(encoding="utf-8-sig")
 assert 'name = "Desbloquear QPS"' in info
 assert 'author = "café"' in info
-assert 'version = "1.0.5"' in info
+assert 'version = "1.0.6"' in info
 assert 'client_only_mod = true' in info
 s=info.split("configuration_options = {",1)[1]
 names=re.findall(r'(?m)^\s*name = "([a-z_0-9]+)"',s)
@@ -62,7 +62,7 @@ pe=struct.unpack_from("<I",raw,0x3C)[0]
 assert raw[pe:pe+4]==b"PE\x00\x00"
 assert struct.unpack_from("<H",raw,pe+4)[0]==0x8664
 sha=hashlib.sha256(raw).hexdigest()
-assert sha=="1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2",sha
+assert sha=="c78d645d1a0925fb82d73dab09e9129370f0f06dc28875ea284a3c6fea587a02",sha
 cpp=(ROOT/"native_plugin"/"dinput8.cpp").read_text(encoding="utf-8")
 assert "HookHsEglSwapInterval" in cpp
 assert "FastInterpGetFrameUI" not in cpp, "UIAnim meters must keep native frames"
@@ -212,7 +212,7 @@ assert run.returncode == 0, run.stderr
 print(run.stdout.strip())
 
 assert sha in installer and sha in wrapper, "Both installer entry points must verify the exact package DLL"
-assert 'Pacote Desbloquear QPS v1.0.5.' in wrapper
+assert 'Pacote Desbloquear QPS v1.0.6 (QA).' in wrapper
 assert 'Get-Process -Name "dontstarve*"' in installer and 'Get-Process -Name "dontstarve*"' in wrapper
 print("PASS: package hash pinned, version and process guards")
 
@@ -224,3 +224,8 @@ zipdll=ROOT/"pacotes"/"Desbloquear-QPS-DLL-Windows-x64.zip"
 assert hashlib.sha256(zipdll.read_bytes()).hexdigest() in site
 assert f"{zipdll.stat().st_size:,}".replace(",",".")+" bytes" in site
 print("PASS: official site exact archive digest and size")
+
+from zipfile import ZipFile
+with ZipFile(ROOT/"pacotes/Desbloquear-QPS-DLL-Windows-x64-1.0.6-QA.zip") as archive:
+    assert hashlib.sha256(archive.read("Desbloquear QPS/bin64/dinput8.dll")).hexdigest()==sha
+print("PASS: QA artifact and public stable site remain separate")

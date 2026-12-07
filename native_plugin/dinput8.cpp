@@ -121,12 +121,16 @@ std::atomic<bool> g_optFastSpatialQuery{true};
 std::atomic<bool> g_optTexTimeSlice{true};
 std::atomic<int>  g_visualAnisoLevel{1};
 std::atomic<bool> g_visualFullresLightmap{false};
-EglSwapInterval_t g_origEglSwapInterval = nullptr;
-EglSwapBuffers_t  g_origEglSwapBuffers  = nullptr;
+std::atomic<EglSwapInterval_t> g_origEglSwapInterval{nullptr};
+std::atomic<EglSwapBuffers_t> g_origEglSwapBuffers{nullptr};
 std::atomic<int>  g_requestedEglSwapInterval{1};
 std::atomic<uint32_t> g_eglIntervalGeneration{1};
 EglGetCurrentContext_t g_hsEglGetCurrentContext = nullptr;
-GlTexParameteri_t g_origGlTexParameteri = nullptr;
+using QpsEglCurrentDisplay_t = void* (WINAPI*)();
+using QpsEglCurrentSurface_t = void* (WINAPI*)(int);
+QpsEglCurrentDisplay_t g_qpsEglCurrentDisplay = nullptr;
+QpsEglCurrentSurface_t g_qpsEglCurrentSurface = nullptr;
+std::atomic<GlTexParameteri_t> g_origGlTexParameteri{nullptr};
 GlTexParameterf_t g_fnGlTexParameterf   = nullptr;
 GlGetFloatv_t     g_fnGlGetFloatv       = nullptr;
 GlGetString_t     g_fnGlGetString       = nullptr;
@@ -166,13 +170,13 @@ std::atomic<float>    g_hd2dMasterStr{0.0f};
 std::atomic<uint32_t> g_hd2dShadersInjected{0};
 std::atomic<uint32_t> g_hd2dProgsLinked{0};
 Hd2dProgSlot          g_hd2dProgs[kMaxHd2dProgs]{};
-GlShaderSource_t      g_origGlShaderSource = nullptr;
-GlLinkProgram_t       g_origGlLinkProgram = nullptr;
-GlUseProgram_t        g_origGlUseProgram = nullptr;
-GlDeleteProgram_t     g_origGlDeleteProgram = nullptr;
+std::atomic<GlShaderSource_t> g_origGlShaderSource{nullptr};
+std::atomic<GlLinkProgram_t> g_origGlLinkProgram{nullptr};
+std::atomic<GlUseProgram_t> g_origGlUseProgram{nullptr};
+std::atomic<GlDeleteProgram_t> g_origGlDeleteProgram{nullptr};
 GlGetUniformLocation_t g_fnGlGetUniformLocation = nullptr;
 GlUniform4fv_t        g_fnGlUniform4fv = nullptr;
-bool                  g_hd2dIatHooked = false;
+std::atomic<bool> g_hd2dIatHooked{false};
 bool                  g_renderPerfHooked = false;
 GameRender_t          g_origGameRender = nullptr;
 PostProcessorRender_t g_origPostProcessorRender = nullptr;
@@ -1384,19 +1388,13 @@ static void InterpolateAnimCmdWorldPos(uint8_t* cmd, uintptr_t key, ThreadLocalA
         tr.valid = 1;
     };
 
-    if (!tr.valid || tr.entity_key != key || unseenSec > 0.16) {
+    if (!tr.valid || tr.entity_key != key || unseenSec > 0.16 || unseenSec < 0.0 || tr.sim_gen != curSimGen) {
         tr.period = (curSimHz == 60) ? (1.0f / 60.0f) : (1.0f / 30.0f);
         tr.sim_gen = curSimGen;
         tr.fast_streak = 0;
         snapToRaw();
         return;
     }
-    if (tr.sim_gen != curSimGen) {
-        tr.period = (curSimHz == 60) ? (1.0f / 60.0f) : (1.0f / 30.0f);
-        tr.sim_gen = curSimGen;
-        tr.fast_streak = 0;
-    }
-
     const bool rawChanged = (rawX != tr.last_raw_x || rawY != tr.last_raw_y || rawZ != tr.last_raw_z);
     if (!rawChanged && tr.settled) {
         return; // Ultra-fast static entity path (trees, walls, chests, idle entities)
@@ -3406,8 +3404,8 @@ void WINAPI HookGlTexParameteri(uint32_t target, uint32_t pname, int32_t param) 
         InterlockedIncrement64(&g_afTrilinearUpgrades);
     }
 
-    if (g_origGlTexParameteri) {
-        g_origGlTexParameteri(target, pname, effectiveParam);
+    if (const auto original = g_origGlTexParameteri.load(std::memory_order_acquire)) {
+        original(target, pname, effectiveParam);
     }
 
     if (isMipLinear && g_fnGlTexParameterf) {
@@ -3430,9 +3428,6 @@ static void PrepareVisualFidelityHooks(std::vector<PendingCodePatch>& patches, u
     //      inside libGLESv2.dll Context::initCaps so D3D9 SetSamplerState(D3DSAMP_MAXANISOTROPY) activates!
     HMODULE hGles = GetModuleHandleW(L"libGLESv2.dll");
     if (hGles) {
-        g_fnGlTexParameterf = reinterpret_cast<GlTexParameterf_t>(GetProcAddress(hGles, "glTexParameterf"));
-        g_fnGlGetFloatv     = reinterpret_cast<GlGetFloatv_t>(GetProcAddress(hGles, "glGetFloatv"));
-        g_fnGlGetString     = reinterpret_cast<GlGetString_t>(GetProcAddress(hGles, "glGetString"));
 
         uint8_t* glText = nullptr;
         size_t glTextSz = 0;
@@ -3693,8 +3688,10 @@ static bool TransformHd2dShaderSource(const std::string& src, std::string& outSr
 }
 
 static void WINAPI HookGlShaderSource(uint32_t shader, int32_t count, const char* const* string, const int32_t* length) {
-    if (!g_origGlShaderSource) return;
-    if (g_optHd2dWorldShaders.load(std::memory_order_relaxed) && count > 0 && string != nullptr) {
+    const auto original = g_origGlShaderSource.load(std::memory_order_acquire);
+    if (!original) return;
+    if (g_hd2dIatHooked.load(std::memory_order_acquire) &&
+        g_optHd2dWorldShaders.load(std::memory_order_relaxed) && count > 0 && string != nullptr) {
         std::string combined;
         for (int32_t i = 0; i < count; ++i) {
             if (!string[i]) continue;
@@ -3709,21 +3706,21 @@ static void WINAPI HookGlShaderSource(uint32_t shader, int32_t count, const char
         if (TransformHd2dShaderSource(combined, transformed, tag)) {
             const char* ptr = transformed.c_str();
             const int32_t len = static_cast<int32_t>(transformed.size());
-            g_origGlShaderSource(shader, 1, &ptr, &len);
+            original(shader, 1, &ptr, &len);
             const uint32_t n = g_hd2dShadersInjected.fetch_add(1, std::memory_order_relaxed) + 1;
             LogMsg("[VISUAL][HD2D] Injected world shader #%u (%s, shader=%u, %zu -> %zu bytes)",
                    n, tag ? tag : "?", shader, combined.size(), transformed.size());
             return;
         }
     }
-    g_origGlShaderSource(shader, count, string, length);
+    original(shader, count, string, length);
 }
 
 static void WINAPI HookGlLinkProgram(uint32_t program) {
-    if (g_origGlLinkProgram) {
-        g_origGlLinkProgram(program);
+    if (const auto original = g_origGlLinkProgram.load(std::memory_order_acquire)) {
+        original(program);
     }
-    if (program < kMaxHd2dProgs && g_fnGlGetUniformLocation) {
+    if (g_hd2dIatHooked.load(std::memory_order_acquire) && program < kMaxHd2dProgs && g_fnGlGetUniformLocation) {
         Hd2dProgSlot& slot = g_hd2dProgs[program];
         const bool wasLinked = slot.hasAny;
         slot.checked   = true;
@@ -3741,10 +3738,10 @@ static void WINAPI HookGlLinkProgram(uint32_t program) {
 }
 
 static void WINAPI HookGlUseProgram(uint32_t program) {
-    if (g_origGlUseProgram) {
-        g_origGlUseProgram(program);
+    if (const auto original = g_origGlUseProgram.load(std::memory_order_acquire)) {
+        original(program);
     }
-    if (program > 0 && program < kMaxHd2dProgs && g_fnGlUniform4fv) {
+    if (g_hd2dIatHooked.load(std::memory_order_acquire) && program > 0 && program < kMaxHd2dProgs && g_fnGlUniform4fv) {
         Hd2dProgSlot& slot = g_hd2dProgs[program];
         if (slot.hasAny) {
             const uint32_t curGen = g_hd2dStateGen.load(std::memory_order_acquire);
@@ -3763,7 +3760,7 @@ static void WINAPI HookGlUseProgram(uint32_t program) {
 }
 
 static void WINAPI HookGlDeleteProgram(uint32_t program) {
-    if (program < kMaxHd2dProgs) {
+    if (g_hd2dIatHooked.load(std::memory_order_acquire) && program < kMaxHd2dProgs) {
         Hd2dProgSlot& slot = g_hd2dProgs[program];
         if (slot.hasAny) {
             uint32_t cur = g_hd2dProgsLinked.load(std::memory_order_relaxed);
@@ -3771,8 +3768,8 @@ static void WINAPI HookGlDeleteProgram(uint32_t program) {
         }
         slot = {};
     }
-    if (g_origGlDeleteProgram) {
-        g_origGlDeleteProgram(program);
+    if (const auto original = g_origGlDeleteProgram.load(std::memory_order_acquire)) {
+        original(program);
     }
 }
 
@@ -3919,17 +3916,23 @@ static void SampleProcessVramDXGI() {
     }
 }
 
-static bool PatchExeIatEntry(const char* dllName, uint16_t ordinal, const char* funcName, void* hookFn, void*& outOrig) {
+template<class Fn>
+static bool PatchExeIatEntry(const char* dllName, uint16_t ordinal, const char* funcName,
+                             Fn hookFn, std::atomic<Fn>& outOrig) {
     void** iatSlot = FindExeIatSlot(dllName, ordinal, funcName);
-    if (!iatSlot || !*iatSlot) return false;
-    outOrig = *iatSlot;
-    std::atomic_thread_fence(std::memory_order_release);
+    if (!iatSlot) return false;
+    void* previous = *iatSlot;
+    void* replacement = reinterpret_cast<void*>(hookFn);
+    if (!previous || previous == replacement) return false;
     DWORD oldProt = 0;
     if (!VirtualProtect(iatSlot, sizeof(void*), PAGE_READWRITE, &oldProt)) return false;
-    *iatSlot = hookFn;
+    // Publish the original before the hook is reachable; never clobber a concurrently changed slot.
+    outOrig.store(reinterpret_cast<Fn>(previous), std::memory_order_release);
+    void* observed = InterlockedCompareExchangePointer(
+        reinterpret_cast<PVOID volatile*>(iatSlot), replacement, previous);
     DWORD dummy = 0;
     VirtualProtect(iatSlot, sizeof(void*), oldProt, &dummy);
-    return true;
+    return observed == previous;
 }
 
 // Optional EGL presentation fix for displays below the selected FPS limit.
@@ -3939,8 +3942,8 @@ static int WINAPI HookHsEglSwapInterval(void* display, int interval) {
     g_requestedEglSwapInterval.store(interval, std::memory_order_relaxed);
     g_eglIntervalGeneration.fetch_add(1u, std::memory_order_release);
     int effective = g_forceUnsyncedPresentation.load(std::memory_order_relaxed) ? 0 : interval;
-    if (!g_origEglSwapInterval) return 0;
-    return g_origEglSwapInterval(display, effective);
+    const auto original = g_origEglSwapInterval.load(std::memory_order_acquire);
+    return original ? original(display, effective) : 0;
 }
 
 static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
@@ -3954,13 +3957,20 @@ static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
     const uint32_t generation = g_eglIntervalGeneration.load(std::memory_order_acquire);
     // No GL state changes. Never apply an interval to an absent EGL context.
     void* context = g_hsEglGetCurrentContext ? g_hsEglGetCurrentContext() : nullptr;
-    if (!context) configured = false;
-    if (display && surface && context && g_origEglSwapInterval &&
+    // EGL_SWAP applies to the calling thread's current draw surface, not an arbitrary argument.
+    constexpr int kEglDraw = 0x3059;
+    const bool currentDraw = display && surface && context &&
+        g_qpsEglCurrentDisplay && g_qpsEglCurrentSurface &&
+        g_qpsEglCurrentDisplay() == display && g_qpsEglCurrentSurface(kEglDraw) == surface;
+    if (!currentDraw) configured = false;
+    const auto originalInterval = g_origEglSwapInterval.load(std::memory_order_acquire);
+    const auto originalSwap = g_origEglSwapBuffers.load(std::memory_order_acquire);
+    if (currentDraw && originalInterval &&
         (!configured || display != lastDisplay || surface != lastSurface ||
          context != lastContext || currentOverride != lastOverride || generation != lastGeneration)) {
         // Set the interval on the actual rendering thread and current surface.
         const int desired = currentOverride ? 0 : g_requestedEglSwapInterval.load(std::memory_order_relaxed);
-        int ok = g_origEglSwapInterval(display, desired);
+        int ok = originalInterval(display, desired);
         if (ok) {
             configured = true;
             lastDisplay = display;
@@ -3968,21 +3978,17 @@ static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
             lastOverride = currentOverride;
             lastContext = context;
             lastGeneration = generation;
+        } else {
+            configured = false;
         }
-        static std::atomic<int> once{-1};
-        int prev = once.exchange(currentOverride ? 1 : 0, std::memory_order_relaxed);
-        if (prev != (currentOverride ? 1 : 0)) {
-            LogMsg("[PRESENT] EGL swap interval requested=%d effective=%d result=%d (unsynced=%d)",
-                   g_requestedEglSwapInterval.load(std::memory_order_relaxed), desired, ok,
-                   currentOverride ? 1 : 0);
-        }
+        // No file I/O or logger lock from the render-thread swap hook.
     }
-    if (!g_origEglSwapBuffers) return 0;
+    if (!originalSwap) return 0;
     if (!g_traceEglSwap.load(std::memory_order_relaxed)) {
-        return g_origEglSwapBuffers(display, surface);
+        return originalSwap(display, surface);
     }
     const int64_t start = NowQpc();
-    const int result = g_origEglSwapBuffers(display, surface);
+    const int result = originalSwap(display, surface);
     const int64_t elapsed = NowQpc() - start;
     int64_t peak = g_peakEglSwapTicks.load(std::memory_order_relaxed);
     while (elapsed > peak && !g_peakEglSwapTicks.compare_exchange_weak(
@@ -3997,30 +4003,27 @@ static void InstallGlIatHooks() {
         if (hEgl) {
             g_hsEglGetCurrentContext = reinterpret_cast<EglGetCurrentContext_t>(
                 GetProcAddress(hEgl, "eglGetCurrentContext"));
+            g_qpsEglCurrentDisplay = reinterpret_cast<QpsEglCurrentDisplay_t>(
+                GetProcAddress(hEgl, "eglGetCurrentDisplay"));
+            g_qpsEglCurrentSurface = reinterpret_cast<QpsEglCurrentSurface_t>(
+                GetProcAddress(hEgl, "eglGetCurrentSurface"));
         }
-        void* origInt = nullptr;
-        void* origSwap = nullptr;
-        void** intervalSlot = FindExeIatSlot("libEGL.dll", 22, "eglSwapInterval");
-        void** swapSlot = FindExeIatSlot("libEGL.dll", 32, "eglSwapBuffers");
-        if (intervalSlot && *intervalSlot)
-            g_origEglSwapInterval = reinterpret_cast<EglSwapInterval_t>(*intervalSlot);
-        if (swapSlot && *swapSlot)
-            g_origEglSwapBuffers = reinterpret_cast<EglSwapBuffers_t>(*swapSlot);
-        bool i = g_origEglSwapInterval && PatchExeIatEntry("libEGL.dll", 22, "eglSwapInterval",
-              reinterpret_cast<void*>(&HookHsEglSwapInterval), origInt);
-        bool s = g_origEglSwapBuffers && PatchExeIatEntry("libEGL.dll", 32, "eglSwapBuffers",
-              reinterpret_cast<void*>(&HookHsEglSwapBuffers), origSwap);
+        bool i = PatchExeIatEntry("libEGL.dll", 22, "eglSwapInterval",
+                                  &HookHsEglSwapInterval, g_origEglSwapInterval);
+        bool s = PatchExeIatEntry("libEGL.dll", 32, "eglSwapBuffers",
+                                  &HookHsEglSwapBuffers, g_origEglSwapBuffers);
         LogMsg("[PRESENT] opt-in no-vsync EGL hooks interval=%d buffers=%d", i?1:0, s?1:0);
     }
     HMODULE hGles = GetModuleHandleW(L"libGLESv2.dll");
     if (hGles) {
+        g_fnGlTexParameterf = reinterpret_cast<GlTexParameterf_t>(GetProcAddress(hGles, "glTexParameterf"));
+        g_fnGlGetFloatv     = reinterpret_cast<GlGetFloatv_t>(GetProcAddress(hGles, "glGetFloatv"));
+        g_fnGlGetString     = reinterpret_cast<GlGetString_t>(GetProcAddress(hGles, "glGetString"));
         g_fnGlGetUniformLocation = reinterpret_cast<GlGetUniformLocation_t>(GetProcAddress(hGles, "glGetUniformLocation"));
         g_fnGlUniform4fv         = reinterpret_cast<GlUniform4fv_t>(GetProcAddress(hGles, "glUniform4fv"));
     }
 
-    void* origTex = nullptr;
-    if (PatchExeIatEntry("libGLESv2.dll", 109, "glTexParameteri", reinterpret_cast<void*>(&HookGlTexParameteri), origTex)) {
-        g_origGlTexParameteri = reinterpret_cast<GlTexParameteri_t>(origTex);
+    if (PatchExeIatEntry("libGLESv2.dll", 109, "glTexParameteri", &HookGlTexParameteri, g_origGlTexParameteri)) {
         g_afIatHooked = true;
         LogMsg("[VISUAL] Hooked libGLESv2!glTexParameteri (@109) IAT -> 16x AF + Trilinear (target=%dx)",
                g_visualAnisoLevel.load(std::memory_order_relaxed));
@@ -4029,19 +4032,12 @@ static void InstallGlIatHooks() {
     }
 
     if (g_optHd2dWorldShaders.load(std::memory_order_relaxed)) {
-        void* origSrc = nullptr;
-        void* origLnk = nullptr;
-        void* origUse = nullptr;
-        void* origDel = nullptr;
-        bool okSrc = PatchExeIatEntry("libGLESv2.dll", 99,  "glShaderSource",  reinterpret_cast<void*>(&HookGlShaderSource),  origSrc);
-        bool okLnk = PatchExeIatEntry("libGLESv2.dll", 90,  "glLinkProgram",   reinterpret_cast<void*>(&HookGlLinkProgram),   origLnk);
-        bool okUse = PatchExeIatEntry("libGLESv2.dll", 131, "glUseProgram",    reinterpret_cast<void*>(&HookGlUseProgram),    origUse);
-        bool okDel = PatchExeIatEntry("libGLESv2.dll", 32,  "glDeleteProgram", reinterpret_cast<void*>(&HookGlDeleteProgram), origDel);
-        if (okSrc) g_origGlShaderSource  = reinterpret_cast<GlShaderSource_t>(origSrc);
-        if (okLnk) g_origGlLinkProgram   = reinterpret_cast<GlLinkProgram_t>(origLnk);
-        if (okUse) g_origGlUseProgram    = reinterpret_cast<GlUseProgram_t>(origUse);
-        if (okDel) g_origGlDeleteProgram = reinterpret_cast<GlDeleteProgram_t>(origDel);
-        g_hd2dIatHooked = (okSrc && okLnk && okUse && okDel && g_fnGlGetUniformLocation && g_fnGlUniform4fv);
+        bool okSrc = PatchExeIatEntry("libGLESv2.dll", 99, "glShaderSource", &HookGlShaderSource, g_origGlShaderSource);
+        bool okLnk = PatchExeIatEntry("libGLESv2.dll", 90, "glLinkProgram", &HookGlLinkProgram, g_origGlLinkProgram);
+        bool okUse = PatchExeIatEntry("libGLESv2.dll", 131, "glUseProgram", &HookGlUseProgram, g_origGlUseProgram);
+        bool okDel = PatchExeIatEntry("libGLESv2.dll", 32, "glDeleteProgram", &HookGlDeleteProgram, g_origGlDeleteProgram);
+        g_hd2dIatHooked.store(okSrc && okLnk && okUse && okDel && g_fnGlGetUniformLocation && g_fnGlUniform4fv,
+                              std::memory_order_release);
         LogMsg("[VISUAL][HD2D] libGLESv2 IAT hooks (src=%d lnk=%d use=%d del=%d loc=%d uni=%d) -> active=%d",
                okSrc ? 1 : 0, okLnk ? 1 : 0, okUse ? 1 : 0, okDel ? 1 : 0,
                g_fnGlGetUniformLocation ? 1 : 0, g_fnGlUniform4fv ? 1 : 0, g_hd2dIatHooked ? 1 : 0);
@@ -4499,7 +4495,7 @@ DWORD WINAPI WorkerProc(LPVOID) {
     if (FILE* f = _wfopen(g_logPath.c_str(), L"w")) fclose(f);
     ReleaseSRWLockExclusive(&g_logLock);
 
-    LogMsg("Desbloquear QPS package v1.0.5 (RTSS Pacer + mimalloc + Boss Anti-Hitch + Player-First Eye-Care Visual Fidelity) loaded.");
+    LogMsg("Desbloquear QPS QA 1.0.6 (RTSS Pacer + mimalloc + Boss Anti-Hitch + Player-First Eye-Care Visual Fidelity) loaded.");
 
     // Initialize QPC frequency scale BEFORE installing any timing/pacer/GC/anim hooks
     {
@@ -4666,6 +4662,7 @@ DWORD WINAPI WorkerProc(LPVOID) {
     bool loggedBridgeQuiet = false;
     while (g_stopFlag.load(std::memory_order_relaxed) == 0) {
         Sleep(500);
+        if (g_stopFlag.load(std::memory_order_acquire) != 0) break;
         ++tickCounter;
 
         // Sample active GPU process VRAM usage 1x/sec purely on background WorkerProc (0 Render/Game thread cost)
@@ -4866,8 +4863,11 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
         }
         // Pin DLL in DST client process so hooked callsites can NEVER jump into unmapped memory
         HMODULE pinned = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<LPCWSTR>(&DllMain), &pinned);
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           reinterpret_cast<LPCWSTR>(&DllMain), &pinned)) {
+            // Preserve DirectInput pass-through: never launch hooks into an unpinned module.
+            return TRUE;
+        }
         // No thread join is needed. Release the handle while the worker runs.
         if (HANDLE worker = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr)) {
             CloseHandle(worker);

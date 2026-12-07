@@ -1,3 +1,5 @@
+> **Candidata de QA 1.0.6 - NAO PUBLICADA.** Os links oficiais continuam na 1.0.5. Pacotes de teste identificados com QA; nao substituir a release publica sem homologacao.
+
 # Desbloquear QPS
 
 <img src="icone-workshop-512.png" width="148" alt="Ícone do Desbloquear QPS: chave inglesa apertando um parafuso">

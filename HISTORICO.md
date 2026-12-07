@@ -1,3 +1,14 @@
+# 1.0.6 - candidata de QA (07/12/2026)
+
+- EGL: valida contexto, display e superficie atual; evita log em thread de render e invalida cache em falhas.
+- Movimento: reinicia amostras em mudanca da geracao de simulacao e regressao temporal.
+- Input: cache limitado ao codigo vanilla, invalidado em mudancas de mundo, tela, camera, input e relogio.
+- Camera: valores de dt invalidos passam ao metodo original.
+- Lifecycle: nao inicia worker sem pin bem-sucedido; verifica stop imediatamente apos espera.
+- Hooks IAT: original publicado atomicamente antes de redirecionamento; compare-exchange nao sobrescreve outro dono; efeitos HD2D somente apos instalacao integral.
+- mimalloc: backport oficial 01503df para aviso GCC, sem trocar versao do alocador.
+- Nao publicada: aguarda QA grafico e aceite da revisao exata.
+
 # 1.0.5 - atualizacao autorizada em 07/12/2026
 
 - DLL: modos de animacao por percentual usam amostragem nativa discreta, sem interpolacao; mantem exclusao anterior de UIAnim.

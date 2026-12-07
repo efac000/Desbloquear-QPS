@@ -1,6 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import hashlib,sys
+import hashlib,sys,os
 sys.path.insert(0,str(Path(__file__).parent))
 from qa_native_terrain import apply,restore,paths,sha,spatial_off,feature_off
 def expect_error(fn):
@@ -19,10 +19,13 @@ with TemporaryDirectory() as tmp:
     expect_error(lambda:apply(game,"vanilla",known))
     changed=ini.read_bytes();ini.write_bytes(changed+b"\r\n")
     expect_error(lambda:restore(game));ini.write_bytes(changed)
+    os.utime(j/"state.json",ns=(1000000000,1000000000))
     restore(game);assert ini.read_bytes()==original and not j.exists()
     apply(game,"texture-off",known)
     assert dll.read_bytes()==data and ini.read_bytes()==original.replace(b"timeslice_tex_upload=1",b"timeslice_tex_upload=0")
+    os.utime(j/"state.json",ns=(1000000000,1000000000))
     restore(game);assert ini.read_bytes()==original and sha(dll)==known
+    assert len(list(b.glob("qps-native-qa-restored-*")))==2
     expect_error(lambda:feature_off(b"[OPTIMIZE]\nTIMESLICE_TEX_UPLOAD=0\ntimeslice_tex_upload=1\n",b"timeslice_tex_upload"))
     expect_error(lambda:feature_off(b"[FPS]\ntimeslice_tex_upload=1\n",b"timeslice_tex_upload"))
     expect_error(lambda:apply(game,"unknown",known));assert not j.exists()

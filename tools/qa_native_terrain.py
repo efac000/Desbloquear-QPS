@@ -1,7 +1,7 @@
 """Local reversible native QA profiles. Never downloads, kills, or starts DST."""
 from pathlib import Path
-import argparse, csv, hashlib, json, os, re, subprocess, sys
-KNOWN="1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2"
+import argparse, csv, hashlib, json, os, re, subprocess, sys, uuid
+KNOWN="c78d645d1a0925fb82d73dab09e9129370f0f06dc28875ea284a3c6fea587a02"
 DEFAULT=Path(r"C:\Program Files (x86)\Steam\steamapps\common\Don't Starve Together")
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def guard():
@@ -70,7 +70,7 @@ def restore(game):
     else: raise RuntimeError("Perfil desconhecido.")
     if sha(dll)!=state["dll"] or sha(ini)!=state["original_ini"]: raise RuntimeError("Restauracao nao confirmada.")
     # Keep the backup manifest as evidence outside game bin64 active journal.
-    archive=j.with_name(j.name+"-restored-"+str(os.stat(j/"state.json").st_mtime_ns))
+    archive=j.with_name(j.name+"-restored-"+uuid.uuid4().hex)
     j.rename(archive)
     print("RESTAURADO",archive)
 def status(game):

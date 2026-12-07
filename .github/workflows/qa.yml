@@ -24,6 +24,10 @@ jobs:
         run: /usr/bin/python3 tools/test_release.py
       - name: Contratos EGL, camera e selecao discreta
         run: /usr/bin/python3 tools/test_qps_egl_camera.py --lua lua5.1
+      - name: Contratos movimento e entrada
+        run: /usr/bin/python3 tools/test_qps_motion_input.py --lua lua5.1
+      - name: Contratos instalacao IAT e fallback parcial
+        run: /usr/bin/python3 tools/test_qps_iat.py
       - name: Conferir pacotes distribuídos
         run: /usr/bin/python3 tools/gerar_pacotes.py --verificar
 
@@ -56,7 +60,7 @@ jobs:
           if ((Get-FileHash $destino -Algorithm SHA256).Hash -ne (Get-FileHash "bin64/dinput8.dll" -Algorithm SHA256).Hash) { throw "DLL diferente" }
           Write-Host "PASS: simulação, somente DLL e instalação local"
           # Confere também o ZIP reduzido que os assinantes da Workshop vão baixar.
-          $zip = "pacotes/Desbloquear-QPS-DLL-Windows-x64.zip"
+          $zip = "pacotes/Desbloquear-QPS-DLL-Windows-x64-1.0.6-QA.zip"
           $extraido = Join-Path $env:RUNNER_TEMP "QPS-DLL-Standalone"
           Expand-Archive -LiteralPath $zip -DestinationPath $extraido
           $standalone = Join-Path $extraido "Desbloquear QPS"

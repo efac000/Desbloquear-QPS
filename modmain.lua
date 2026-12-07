@@ -938,7 +938,7 @@ if SMOOTH_CAMERA then
         end
 
         self.Update = function(cam, dt, dontupdatepos)
-            if dt == nil or dt <= 0 or dt > 0.25 or cam.paused then
+            if type(dt) ~= "number" or dt ~= dt or dt <= 0 or dt > 0.25 or cam.paused then
                 return old_Update(cam, dt, dontupdatepos)
             end
 
@@ -1091,18 +1091,25 @@ if REDUCE_240HZ_CHURN then
         end
     end)
 
-    if TheInput and TheInput.OnUpdate then
+    -- Never bypass third-party input callbacks. Only cache the verified vanilla function.
+    local input_info = TheInput and type(TheInput.OnUpdate) == "function" and _dbg_getinfo_df
+        and _dbg_getinfo_df(TheInput.OnUpdate, "S")
+    local input_source = input_info and type(input_info.source) == "string"
+        and input_info.source:gsub("\\", "/"):gsub("^@", "")
+    if input_source == "scripts/input.lua" then
         local old_InputOnUpdate = TheInput.OnUpdate
         local last_mx, last_my = nil, nil
         local last_tick = -1
         local last_cx, last_cy, last_cz = nil, nil, nil
         local last_heading, last_dist = nil, nil
         local last_scan_t = 0
+        local last_world, last_camera, last_screen, last_input
         local GetTick = GLOBAL.GetTick
         local GetTimeRealSeconds = GLOBAL.GetTimeRealSeconds
 
         TheInput.OnUpdate = function(inp)
             if not inp.mouse_enabled then
+                last_mx = nil
                 return old_InputOnUpdate(inp)
             end
             local fe = GLOBAL.TheFrontEnd
@@ -1122,9 +1129,11 @@ if REDUCE_240HZ_CHURN then
                     and inp.entitiesundermouse ~= nil
                     and mx == last_mx and my == last_my
                     and tick == last_tick
+                    and world == last_world and cam == last_camera
+                    and screen == last_screen and inp == last_input
                     and cx == last_cx and cy == last_cy and cz == last_cz
                     and hd == last_heading and ds == last_dist
-                    and (now - last_scan_t) < 0.016 then
+                    and now >= last_scan_t and (now - last_scan_t) < 0.016 then
                     return
                 end
                 last_mx, last_my = mx, my
@@ -1132,6 +1141,7 @@ if REDUCE_240HZ_CHURN then
                 last_cx, last_cy, last_cz = cx, cy, cz
                 last_heading, last_dist = hd, ds
                 last_scan_t = now
+                last_world, last_camera, last_screen, last_input = world, cam, screen, inp
             else
                 last_mx = nil
             end
