@@ -1,22 +1,22 @@
-[h1]Desbloquear QPS - Atualizacao 1.0.6[/h1]
+[h1]Desbloquear QPS - Atualização 1.0.6[/h1]
 
 [h2]Desempenho e estabilidade[/h2]
 [list]
-[*][b]EGL/VSync:[/b] validacao do contexto, display e superficie atual antes de aplicar a sincronizacao. Retirada do log em arquivo do hook de apresentacao.
-[*][b]Movimentacao:[/b] reinicializacao de amostras de interpolacao quando a geracao da simulacao muda ou o relogio retrocede.
-[*][b]Entrada:[/b] cache de mouse invalidado em mudancas de mundo, camera, tela e relogio. Callbacks de terceiros preservados.
-[*][b]Camera:[/b] encaminhamento de intervalos de tempo invalidos para o metodo original.
-[*][b]Memoria:[/b] correcao oficial pontual do mimalloc, sem substituir sua versao.
-[*][b]Hooks graficos:[/b] ponteiros originais publicados antes do redirecionamento; efeitos opcionais desativados quando a instalacao fica incompleta.
+[*][b]EGL/VSync:[/b] validação do contexto, display e superfície atual antes de aplicar a sincronização. Retirada do log em arquivo do hook de apresentação.
+[*][b]Movimentação:[/b] reinicialização de amostras de interpolação quando a geração da simulação muda ou o relógio retrocede.
+[*][b]Entrada:[/b] cache de mouse invalidado em mudancas de mundo, câmera, tela e relógio. Callbacks de terceiros preservados.
+[*][b]Câmera:[/b] encaminhamento de intervalos de tempo inválidos para o método original.
+[*][b]Memória:[/b] correção oficial pontual do mimalloc, sem substituir sua versão.
+[*][b]Hooks gráficos:[/b] ponteiros originais publicados antes do redirecionamento; efeitos opcionais desativados quando a instalação fica incompleta.
 [/list]
 
-[h2]Instalacao e compatibilidade[/h2]
+[h2]Instalação e compatibilidade[/h2]
 [list]
-[*]Atualizacao de DLLs QPS anteriores reconhecidas, preservando o INI.
-[*]Protecao contra pacotes adulterados e instalacao com DST em execucao.
-[*]Mantidas as 27 configuracoes, a arte e a selecao discreta dos medidores.
+[*]Atualização de DLLs QPS anteriores reconhecidas, preservando o INI.
+[*]Proteção contra pacotes adulterados e instalação com DST em execução.
+[*]Mantidas as 27 configurações, a arte e a seleção discreta dos medidores.
 [/list]
 
-[b]Importante:[/b] apos a publicacao, atualize o mod pela Steam Workshop, feche DST, baixe e extraia o novo ZIP da DLL e execute INSTALAR DLL.bat. Nao utilize outras variantes HyperSmooth ao mesmo tempo.
+[b]Importante:[/b] após a publicação, atualize o mod pela Steam Workshop, feche DST, baixe e extraia o novo ZIP da DLL e execute INSTALAR DLL.bat. Não utilize outras variantes HyperSmooth ao mesmo tempo.
 
 [url=https://efac000.github.io/Desbloquear-QPS/]Site oficial[/url]

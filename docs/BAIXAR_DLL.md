@@ -1,6 +1,6 @@
 ## Mais fácil: baixar, extrair e executar
 
-1. Baixe o [ZIP pequeno com DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/Desbloquear-QPS-DLL-Windows-x64.zip).
+1. Baixe o [ZIP pequeno com DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.6/Desbloquear-QPS-DLL-Windows-x64.zip).
 2. Extraia o ZIP completo, abra a pasta Desbloquear QPS e dê **dois cliques no arquivo INSTALAR DLL.bat**.
 3. Depois da mensagem de sucesso, abra o DST e habilite o mod nos Mods de Cliente.
 
@@ -14,9 +14,9 @@ Esta página é para quem **já assinou o mod pela Steam Workshop**. Você preci
 
 ## Baixar
 
-**[DOWNLOAD — DLL + INI (ZIP pequeno)](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/Desbloquear-QPS-DLL-Windows-x64.zip)**
+**[DOWNLOAD — DLL + INI (ZIP pequeno)](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.6/Desbloquear-QPS-DLL-Windows-x64.zip)**
 
-Links individuais: [dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/dinput8.dll) · [dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.5/dst_fps.ini).
+Links individuais: [dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.6/dinput8.dll) · [dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.6/dst_fps.ini).
 
 ## Instalar manualmente
 

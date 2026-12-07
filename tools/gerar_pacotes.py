@@ -107,9 +107,9 @@ def main()->None:
     assert not any("/native_plugin/" in s or s.endswith(".ps1") for s in workshop)
     OUT.mkdir(parents=True,exist_ok=True)
     names=[
-      ("Desbloquear-QPS-v1.0.6-QA-Completo.zip",full),
-      ("Desbloquear-QPS-v1.0.6-QA-Workshop.zip",workshop),
-      ("Desbloquear-QPS-DLL-Windows-x64-1.0.6-QA.zip",complemento),
+      ("Desbloquear-QPS-v1.0.6-Completo.zip",full),
+      ("Desbloquear-QPS-v1.0.6-Workshop.zip",workshop),
+      ("Desbloquear-QPS-DLL-Windows-x64.zip",complemento),
     ]
     if not opts.verificar:
         for n,data in names:

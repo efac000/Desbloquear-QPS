@@ -1,4 +1,4 @@
-# 1.0.6 - candidata de QA (07/12/2026)
+# 1.0.6 - atualizacao (07/12/2026)
 
 - EGL: valida contexto, display e superficie atual; evita log em thread de render e invalida cache em falhas.
 - Movimento: reinicia amostras em mudanca da geracao de simulacao e regressao temporal.
@@ -7,7 +7,7 @@
 - Lifecycle: nao inicia worker sem pin bem-sucedido; verifica stop imediatamente apos espera.
 - Hooks IAT: original publicado atomicamente antes de redirecionamento; compare-exchange nao sobrescreve outro dono; efeitos HD2D somente apos instalacao integral.
 - mimalloc: backport oficial 01503df para aviso GCC, sem trocar versao do alocador.
-- Nao publicada: aguarda QA grafico e aceite da revisao exata.
+- Aceite autoral da revisao local registrado em 07/12/2026; logs confirmam carga dos hooks, sessoes e encerramento normal. Sem benchmark comparativo.
 
 # 1.0.5 - atualizacao autorizada em 07/12/2026
 
