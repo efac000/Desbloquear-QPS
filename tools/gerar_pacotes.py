@@ -51,8 +51,20 @@ def collect(files:list[str],dirs:list[str])->list[Path]:
         raise RuntimeError("Arquivo duplicado no pacote.")
     return result
 
+def canonical_bytes(p:Path)->bytes:
+    # Match .gitattributes regardless of Windows worktree write mode.
+    # Binary assets, shaders and INI are never normalized.
+    data=p.read_bytes()
+    rel=p.relative_to(ROOT)
+    ext=p.suffix.lower()
+    if ext == ".bat":
+        return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    if ext in {".lua",".py",".ps1",".md",".yml",".yaml",".cpp",".h",".hpp",".def",".xml",".html",".txt"} or rel.as_posix()=="LICENSE" or rel.parts[0]=="licenses":
+        return data.replace(b"\r\n", b"\n")
+    return data
+
 def entries(paths:list[Path])->dict[str,bytes]:
-    return {FOLDER+"/"+p.relative_to(ROOT).as_posix():p.read_bytes() for p in paths}
+    return {FOLDER+"/"+p.relative_to(ROOT).as_posix():canonical_bytes(p) for p in paths}
 
 def make(name:str,files:dict[str,bytes]):
     destination=OUT/name
@@ -86,7 +98,7 @@ def main()->None:
         "bin64/dinput8.dll", "bin64/dst_fps.ini", "tools/instalar_local.ps1",
         "tools/instalar_workshop.ps1", "INSTALAR DLL.bat"
     ],[]))
-    complemento[FOLDER+"/LEIA-ME-ANTES-DE-INSTALAR.txt"]=(ROOT/"docs"/"INSTRUCOES_DLL.txt").read_bytes()
+    complemento[FOLDER+"/LEIA-ME-ANTES-DE-INSTALAR.txt"]=canonical_bytes(ROOT/"docs"/"INSTRUCOES_DLL.txt")
     assert len(complemento)==6
     assert not any(n.endswith(".lua") or "/shaders/" in n for n in complemento)
     assert len(workshop)>=11, "Arquivos Workshop incompletos"

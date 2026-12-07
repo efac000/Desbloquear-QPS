@@ -1,4 +1,4 @@
-> **Branch de QA 1.0.5 - NAO PUBLICADA.** Os links oficiais abaixo continuam apontando para a release publica 1.0.3. Consulte docs/QA_QPS_105_20261207.md antes de instalar a candidata.
+> **Branch de QA 1.0.5 - NAO PUBLICADA.** Os links oficiais abaixo continuam apontando para a release publica 1.0.3. O instalador candidato nao altera o cache da Steam; atualize o item pela Workshop. Consulte docs/QA_QPS_105_20261207.md antes de instalar a candidata.
 
 # Desbloquear QPS
 

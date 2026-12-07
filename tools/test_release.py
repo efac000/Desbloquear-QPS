@@ -214,3 +214,7 @@ assert sha in installer and sha in wrapper, "Both installer entry points must ve
 assert 'Pacote Desbloquear QPS v1.0.5.' in wrapper
 assert 'Get-Process -Name "dontstarve*"' in installer and 'Get-Process -Name "dontstarve*"' in wrapper
 print("PASS: package hash pinned, version and process guards")
+
+assert "Warn-LegacyQpsWorkshop" in installer
+assert "Repair-QpsWorkshopCache" not in installer and "WriteAllText($wsScript" not in installer
+print("PASS: Workshop cache read-only")
