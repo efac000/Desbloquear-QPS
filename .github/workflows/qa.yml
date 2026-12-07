@@ -2,7 +2,7 @@ name: QA do Desbloquear QPS
 
 on:
   push:
-    branches: [main]
+    branches: [main, "qa/qps-*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -19,9 +19,11 @@ jobs:
       - name: Dependências
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 python3-pil
+          sudo apt-get install -y lua5.1 python3-pil g++
       - name: Testes estáticos
         run: /usr/bin/python3 tools/test_release.py
+      - name: Contratos EGL, camera e selecao discreta
+        run: /usr/bin/python3 tools/test_qps_egl_camera.py --lua lua5.1
       - name: Conferir pacotes distribuídos
         run: /usr/bin/python3 tools/gerar_pacotes.py --verificar
 

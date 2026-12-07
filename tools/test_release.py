@@ -62,7 +62,7 @@ pe=struct.unpack_from("<I",raw,0x3C)[0]
 assert raw[pe:pe+4]==b"PE\x00\x00"
 assert struct.unpack_from("<H",raw,pe+4)[0]==0x8664
 sha=hashlib.sha256(raw).hexdigest()
-assert sha=="2a8182e848a06ad4a42e474a0b10e181a94243b7cf1c5675db454547b9e0b788",sha
+assert sha=="1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2",sha
 cpp=(ROOT/"native_plugin"/"dinput8.cpp").read_text(encoding="utf-8")
 assert "HookHsEglSwapInterval" in cpp
 assert "FastInterpGetFrameUI" not in cpp, "UIAnim meters must keep native frames"
@@ -209,3 +209,8 @@ print(run.stdout.strip())
 run = subprocess.run([sys.executable, "tools/test_native_terrain_qa.py"], cwd=str(ROOT), capture_output=True, text=True)
 assert run.returncode == 0, run.stderr
 print(run.stdout.strip())
+
+assert sha in installer and sha in wrapper, "Both installer entry points must verify the exact package DLL"
+assert 'Pacote Desbloquear QPS v1.0.5.' in wrapper
+assert 'Get-Process -Name "dontstarve*"' in installer and 'Get-Process -Name "dontstarve*"' in wrapper
+print("PASS: package hash pinned, version and process guards")

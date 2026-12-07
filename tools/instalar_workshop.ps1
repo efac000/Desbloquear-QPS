@@ -85,7 +85,7 @@ function CanWrite([string]$folder) {
 try {
   Write-Host "=== DESBLOQUEAR QPS - INSTALAR DLL ===" -ForegroundColor Cyan
   Write-Host "So instala o complemento da Workshop. Nao duplica o mod."
-  if (Get-Process "dontstarve_steam_x64" -ErrorAction SilentlyContinue) {
+  if (Get-Process -Name "dontstarve*" -ErrorAction SilentlyContinue) {
     throw "Feche o Don't Starve Together antes de instalar."
   }
   foreach($f in @("bin64\dinput8.dll","bin64\dst_fps.ini","tools\instalar_local.ps1")) {
@@ -99,10 +99,11 @@ try {
   $bin=Join-Path $game "bin64"
   $oldDll=Join-Path $bin "dinput8.dll"
   $h2=(Get-FileHash -LiteralPath (Join-Path $base "bin64\dinput8.dll") -Algorithm SHA256).Hash
+  if ($h2 -ne "1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2") { throw "DLL do pacote invalida. Baixe novamente o ZIP oficial; nenhum arquivo foi alterado." }
   $h1=$null
   if (Test-Path -LiteralPath $oldDll -PathType Leaf) {
     $h1=(Get-FileHash -LiteralPath $oldDll -Algorithm SHA256).Hash
-    if ($h1 -ne $h2 -and $h1 -ne "2fb50ae2a8a16bf96b238b09de02b209cc113aef2760dfb383643950e642765e" -and $h1 -ne "080AD8F4AA5A25A2DF8EDE6B4E9AF1B20CCFCDC1033B6AC4E10BA13F5A8D50B4" -and $h1 -ne "9062d7198d3791958c74ae96a9bfdf4e80e1df82e40d7973cacd10308d0863dd" -and $h1 -ne "64d47e0188734069535b9d0b4de70099ac7caf377ba78b8e3c58d2d3884eb5c8" -and $h1 -ne "c822dfabfac32ce98076a62e532963ca15b8d1e2144033c06330aacd2fac9292" -and $h1 -ne "419808f60a1054676a183da0a097a1f3f91a75481df5b3a6dd692379bbed97c3" -and $h1 -ne "ac60fd192f0fc8632b9c06c1ff7d8bf1afadf00151695ce0920ee77a99f949d5") {
+    if ($h1 -ne $h2 -and $h1 -ne "2fb50ae2a8a16bf96b238b09de02b209cc113aef2760dfb383643950e642765e" -and $h1 -ne "080AD8F4AA5A25A2DF8EDE6B4E9AF1B20CCFCDC1033B6AC4E10BA13F5A8D50B4" -and $h1 -ne "9062d7198d3791958c74ae96a9bfdf4e80e1df82e40d7973cacd10308d0863dd" -and $h1 -ne "64d47e0188734069535b9d0b4de70099ac7caf377ba78b8e3c58d2d3884eb5c8" -and $h1 -ne "c822dfabfac32ce98076a62e532963ca15b8d1e2144033c06330aacd2fac9292" -and $h1 -ne "419808f60a1054676a183da0a097a1f3f91a75481df5b3a6dd692379bbed97c3" -and $h1 -ne "ac60fd192f0fc8632b9c06c1ff7d8bf1afadf00151695ce0920ee77a99f949d5" -and $h1 -ne "2a8182e848a06ad4a42e474a0b10e181a94243b7cf1c5675db454547b9e0b788") {
       throw "Existe outra dinput8.dll, diferente. Por seguranca, nenhum arquivo foi alterado. Verifique a origem e faca backup."
     }
   }
@@ -118,7 +119,7 @@ try {
     } else {
       Write-Host "JA ESTA ATUALIZADO COM SUCESSO! DLL verificada; nenhuma troca necessaria." -ForegroundColor Green
     }
-    Write-Host "Pacote Desbloquear QPS v1.0.3. Integridade SHA-256 confirmada." -ForegroundColor Green
+    Write-Host "Pacote Desbloquear QPS v1.0.5. Integridade SHA-256 confirmada." -ForegroundColor Green
     Write-Host "Voce ja pode abrir o DST e usar o mod."
   }
   if ($Simular) {

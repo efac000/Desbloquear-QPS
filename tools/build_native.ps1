@@ -13,13 +13,19 @@ function Check-LastExit([string]$step) {
     Write-Host ("OK: " + $step)
 }
 foreach ($dep in @(
-    @{ Path=$ld; Url="https://github.com/ebiggers/libdeflate.git"; Tag="v1.23" },
-    @{ Path=$mi; Url="https://github.com/microsoft/mimalloc.git"; Tag="v2.1.7" }
+    @{ Path=$ld; Url="https://github.com/ebiggers/libdeflate.git"; Tag="v1.23"; SHA="78051988f96dc8d8916310d8b24021f01bd9e102" },
+    @{ Path=$mi; Url="https://github.com/microsoft/mimalloc.git"; Tag="v2.1.7"; SHA="8c532c32c3c96e5ba1f2283e032f69ead8add00f" }
 )) {
     if (!(Test-Path -LiteralPath $dep.Path)) {
         & git clone --depth 1 --branch $dep.Tag $dep.Url $dep.Path
         Check-LastExit "git-clone"
     }
+    $actual = (& git -C $dep.Path rev-parse HEAD).Trim()
+    Check-LastExit "git-rev-parse"
+    if ($actual -ne $dep.SHA) { throw "Dependencia divergente: $($dep.Path)" }
+    $dirty = & git -C $dep.Path status --porcelain --untracked-files=all
+    Check-LastExit "git-status"
+    if ($dirty) { throw "Dependencia alterada: $($dep.Path)" }
 }
 $common = @("-O3","-march=x86-64","-DNDEBUG")
 $zflags = @("-DLIBDEFLATE_ASSEMBLER_DOES_NOT_SUPPORT_AVX512VNNI","-I$ld","-I$ld\lib")
@@ -34,7 +40,7 @@ Check-LastExit "mimalloc"
 & g++ "-std=c++20" @common "-fno-exceptions" "-fno-rtti" "-I$native" "-I$ld" "-I$mi\include" -c "$native\dinput8.cpp" -o "$build\cafe_smooth.o"
 Check-LastExit "codigo nativo"
 $out = Join-Path $build "dinput8-built.dll"
-& g++ -shared "-O3" "-s" "-static" "-static-libgcc" "-static-libstdc++" -o $out "$build\cafe_smooth.o" "$build\mimalloc_static.o" "$build\ld_utils.o" "$build\ld_cpu.o" "$build\ld_decomp.o" "$native\dinput8.def" -lwinmm -lshell32 -lole32 -ladvapi32 -lbcrypt -lpsapi
+& g++ -shared "-O3" "-s" "-Wl,--no-insert-timestamp" "-static" "-static-libgcc" "-static-libstdc++" -o $out "$build\cafe_smooth.o" "$build\mimalloc_static.o" "$build\ld_utils.o" "$build\ld_cpu.o" "$build\ld_decomp.o" "$native\dinput8.def" -lwinmm -lshell32 -lole32 -ladvapi32 -lbcrypt -lpsapi
 Check-LastExit "link da DLL"
 Write-Host ("CANDIDATO: " + $out)
 Write-Host ("SHA256: " + (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash)

@@ -1,3 +1,5 @@
+> **Branch de QA 1.0.5 - NAO PUBLICADA.** Os links oficiais abaixo continuam apontando para a release publica 1.0.3. Consulte docs/QA_QPS_105_20261207.md antes de instalar a candidata.
+
 # Desbloquear QPS
 
 <img src="icone-workshop-512.png" width="148" alt="Ícone do Desbloquear QPS: chave inglesa apertando um parafuso">
