@@ -124,6 +124,8 @@ std::atomic<bool> g_visualFullresLightmap{false};
 EglSwapInterval_t g_origEglSwapInterval = nullptr;
 EglSwapBuffers_t  g_origEglSwapBuffers  = nullptr;
 std::atomic<int>  g_requestedEglSwapInterval{1};
+std::atomic<uint32_t> g_eglIntervalGeneration{1};
+EglGetCurrentContext_t g_hsEglGetCurrentContext = nullptr;
 GlTexParameteri_t g_origGlTexParameteri = nullptr;
 GlTexParameterf_t g_fnGlTexParameterf   = nullptr;
 GlGetFloatv_t     g_fnGlGetFloatv       = nullptr;
@@ -1496,7 +1498,10 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
     if (!animPtr || !g_origAnimGetFrame) {
         return g_origAnimGetFrame ? g_origAnimGetFrame(animPtr, playMode, time) : nullptr;
     }
-    if (g_skeletalTweenEnabled.load(std::memory_order_relaxed) == 0) {
+    // SetPercent is a discrete frame selection, not a running animation.
+    // Even when an alternate UI/overlay route reaches this shared renderer,
+    // keep the exact frame chosen by the native engine (no temporal blending).
+    if (playMode == 2 || g_skeletalTweenEnabled.load(std::memory_order_relaxed) == 0) {
         return g_origAnimGetFrame(animPtr, playMode, time);
     }
 
@@ -2654,6 +2659,7 @@ bool ApplyFpsPatch(int fps) {
     if (fps > 1000) fps = 1000;
     LONG prev = g_currentFps.exchange(fps, std::memory_order_relaxed);
     if (prev == fps) return true;
+    g_eglIntervalGeneration.fetch_add(1u, std::memory_order_release);
 
     if (fps == 60) LogMsg("FPS -> 60 (RTSS Waitable-Timer Pacer, 0 .text writes)");
     else if (fps == 0) LogMsg("FPS -> UNLIMITED (0 .text writes)");
@@ -3931,6 +3937,7 @@ static bool PatchExeIatEntry(const char* dllName, uint16_t ordinal, const char* 
 // Can be reverted in the INI with force_unsynced_presentation=0 (restart or hot-reload).
 static int WINAPI HookHsEglSwapInterval(void* display, int interval) {
     g_requestedEglSwapInterval.store(interval, std::memory_order_relaxed);
+    g_eglIntervalGeneration.fetch_add(1u, std::memory_order_release);
     int effective = g_forceUnsyncedPresentation.load(std::memory_order_relaxed) ? 0 : interval;
     if (!g_origEglSwapInterval) return 0;
     return g_origEglSwapInterval(display, effective);
@@ -3941,9 +3948,16 @@ static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
     thread_local void* lastSurface = nullptr;
     thread_local bool  lastOverride = false;
     thread_local bool  configured = false;
-    bool currentOverride = g_forceUnsyncedPresentation.load(std::memory_order_relaxed);
-    if (display && g_origEglSwapInterval &&
-        (!configured || display != lastDisplay || surface != lastSurface || currentOverride != lastOverride)) {
+    thread_local void* lastContext = nullptr;
+    thread_local uint32_t lastGeneration = 0;
+    const bool currentOverride = g_forceUnsyncedPresentation.load(std::memory_order_relaxed);
+    const uint32_t generation = g_eglIntervalGeneration.load(std::memory_order_acquire);
+    // No GL state changes. Never apply an interval to an absent EGL context.
+    void* context = g_hsEglGetCurrentContext ? g_hsEglGetCurrentContext() : nullptr;
+    if (!context) configured = false;
+    if (display && surface && context && g_origEglSwapInterval &&
+        (!configured || display != lastDisplay || surface != lastSurface ||
+         context != lastContext || currentOverride != lastOverride || generation != lastGeneration)) {
         // Set the interval on the actual rendering thread and current surface.
         const int desired = currentOverride ? 0 : g_requestedEglSwapInterval.load(std::memory_order_relaxed);
         int ok = g_origEglSwapInterval(display, desired);
@@ -3952,6 +3966,8 @@ static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
             lastDisplay = display;
             lastSurface = surface;
             lastOverride = currentOverride;
+            lastContext = context;
+            lastGeneration = generation;
         }
         static std::atomic<int> once{-1};
         int prev = once.exchange(currentOverride ? 1 : 0, std::memory_order_relaxed);
@@ -3977,14 +3993,23 @@ static int WINAPI HookHsEglSwapBuffers(void* display, void* surface) {
 
 static void InstallGlIatHooks() {
     if (g_forceUnsyncedPresentation.load(std::memory_order_relaxed)) {
+        HMODULE hEgl = GetModuleHandleW(L"libEGL.dll");
+        if (hEgl) {
+            g_hsEglGetCurrentContext = reinterpret_cast<EglGetCurrentContext_t>(
+                GetProcAddress(hEgl, "eglGetCurrentContext"));
+        }
         void* origInt = nullptr;
         void* origSwap = nullptr;
-        bool i = PatchExeIatEntry("libEGL.dll", 22, "eglSwapInterval",
+        void** intervalSlot = FindExeIatSlot("libEGL.dll", 22, "eglSwapInterval");
+        void** swapSlot = FindExeIatSlot("libEGL.dll", 32, "eglSwapBuffers");
+        if (intervalSlot && *intervalSlot)
+            g_origEglSwapInterval = reinterpret_cast<EglSwapInterval_t>(*intervalSlot);
+        if (swapSlot && *swapSlot)
+            g_origEglSwapBuffers = reinterpret_cast<EglSwapBuffers_t>(*swapSlot);
+        bool i = g_origEglSwapInterval && PatchExeIatEntry("libEGL.dll", 22, "eglSwapInterval",
               reinterpret_cast<void*>(&HookHsEglSwapInterval), origInt);
-        bool s = PatchExeIatEntry("libEGL.dll", 32, "eglSwapBuffers",
+        bool s = g_origEglSwapBuffers && PatchExeIatEntry("libEGL.dll", 32, "eglSwapBuffers",
               reinterpret_cast<void*>(&HookHsEglSwapBuffers), origSwap);
-        if (i) g_origEglSwapInterval = reinterpret_cast<EglSwapInterval_t>(origInt);
-        if (s) g_origEglSwapBuffers = reinterpret_cast<EglSwapBuffers_t>(origSwap);
         LogMsg("[PRESENT] opt-in no-vsync EGL hooks interval=%d buffers=%d", i?1:0, s?1:0);
     }
     HMODULE hGles = GetModuleHandleW(L"libGLESv2.dll");

@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # Instalador com duplo clique para assinantes da Steam Workshop.
 param([string]$PastaJogo="",[switch]$Elevado,[switch]$Simular)
 $ErrorActionPreference="Stop"
@@ -102,7 +102,7 @@ try {
   $h1=$null
   if (Test-Path -LiteralPath $oldDll -PathType Leaf) {
     $h1=(Get-FileHash -LiteralPath $oldDll -Algorithm SHA256).Hash
-    if ($h1 -ne $h2 -and $h1 -ne "2fb50ae2a8a16bf96b238b09de02b209cc113aef2760dfb383643950e642765e" -and $h1 -ne "080AD8F4AA5A25A2DF8EDE6B4E9AF1B20CCFCDC1033B6AC4E10BA13F5A8D50B4" -and $h1 -ne "9062d7198d3791958c74ae96a9bfdf4e80e1df82e40d7973cacd10308d0863dd" -and $h1 -ne "64d47e0188734069535b9d0b4de70099ac7caf377ba78b8e3c58d2d3884eb5c8" -and $h1 -ne "c822dfabfac32ce98076a62e532963ca15b8d1e2144033c06330aacd2fac9292") {
+    if ($h1 -ne $h2 -and $h1 -ne "2fb50ae2a8a16bf96b238b09de02b209cc113aef2760dfb383643950e642765e" -and $h1 -ne "080AD8F4AA5A25A2DF8EDE6B4E9AF1B20CCFCDC1033B6AC4E10BA13F5A8D50B4" -and $h1 -ne "9062d7198d3791958c74ae96a9bfdf4e80e1df82e40d7973cacd10308d0863dd" -and $h1 -ne "64d47e0188734069535b9d0b4de70099ac7caf377ba78b8e3c58d2d3884eb5c8" -and $h1 -ne "c822dfabfac32ce98076a62e532963ca15b8d1e2144033c06330aacd2fac9292" -and $h1 -ne "419808f60a1054676a183da0a097a1f3f91a75481df5b3a6dd692379bbed97c3" -and $h1 -ne "ac60fd192f0fc8632b9c06c1ff7d8bf1afadf00151695ce0920ee77a99f949d5") {
       throw "Existe outra dinput8.dll, diferente. Por seguranca, nenhum arquivo foi alterado. Verifique a origem e faca backup."
     }
   }

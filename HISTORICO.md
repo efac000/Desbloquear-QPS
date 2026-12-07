@@ -1,3 +1,12 @@
+# 1.0.5 ? candidata interna (07/12/2026, NO-GO para publicacao)
+
+- DLL: modos de animacao por percentual usam amostragem nativa discreta, sem interpolacao; mantem exclusao anterior de UIAnim.
+- EGL: revalida intervalo por contexto, superficie, geracao e alteracao de FPS; preserva ponteiros originais antes do hook.
+- Lua: restaura ganhos de camera inclusive quando a chamada original falha.
+- Instalador: reconhece hashes das DLLs QPS anteriores verificadas, conserva INI, bloqueia processos DST ativos e DLL desconhecida.
+- Testes estaticos e simulados aprovados; flicker visual e crash de encerramento nao homologados. Nao publicado.
+- HyperCore excluido. Referencias HyperSmooth MIT preservadas.
+
 # 1.0.4 - candidata (não publicada)
 
 - Reutilização experimental de marcadores visuais de terreno do Geometric Placement 3.2.0, com limite e expiração.

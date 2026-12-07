@@ -952,12 +952,15 @@ if SMOOTH_CAMERA then
             cam.distancegain = EffectiveGain(orig_dist, dt)
             cam.continuousdistancegain = EffectiveGain(orig_cdist, dt)
 
-            old_Update(cam, dt, dontupdatepos)
+            local ok, result = pcall(old_Update, cam, dt, dontupdatepos)
 
             cam.pangain = orig_pan
             cam.headinggain = orig_heading
             cam.distancegain = orig_dist
             cam.continuousdistancegain = orig_cdist
+            -- Preserve the original error, but never leak temporary gains into the next frame.
+            if not ok then GLOBAL.error(result, 0) end
+            return result
         end
     end)
 end
