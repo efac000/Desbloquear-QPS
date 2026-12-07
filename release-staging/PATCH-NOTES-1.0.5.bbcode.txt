@@ -1,0 +1,21 @@
+[h1]Desbloquear QPS ? Atualiza??o 1.0.5[/h1]
+
+[h2]Interface e fluidez[/h2]
+[list]
+[*][b]Medidores de status:[/b] anima??es controladas por porcentagem passam a utilizar os quadros discretos originais do jogo, evitando a interpola??o indevida entre estados.
+[*][b]C?mera:[/b] restaura??o dos par?metros originais de suaviza??o ap?s a atualiza??o da c?mera, inclusive em caso de erro.
+[*][b]Sincroniza??o gr?fica:[/b] revis?o do controle de VSync em mudan?as de FPS, contexto gr?fico e superf?cie de renderiza??o.
+[/list]
+
+[h2]Instala??o e compatibilidade[/h2]
+[list]
+[*][b]DLL Windows x64:[/b] compila??o com depend?ncias fixadas e verifica??o de integridade SHA-256.
+[*][b]Atualiza??o autom?tica pelo BAT:[/b] substitui??o das DLLs anteriores reconhecidas, preserva??o do INI e backup.
+[*]Bloqueio de DLLs desconhecidas, pacotes corrompidos e instala??o com o DST em execu??o.
+[*]O instalador n?o modifica arquivos da Steam Workshop. As atualiza??es do mod s?o gerenciadas pela Steam.
+[*]As op??es de FPS e configura??es existentes permanecem dispon?veis.
+[/list]
+
+[b]Importante:[/b] ap?s a publica??o desta vers?o, atualize o mod pela Steam Workshop, feche o jogo, baixe e extraia o novo ZIP da DLL e execute INSTALAR DLL.bat.
+
+[url=https://efac000.github.io/Desbloquear-QPS/]Site oficial e instalador[/url]
