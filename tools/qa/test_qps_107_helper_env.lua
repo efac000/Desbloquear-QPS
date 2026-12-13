@@ -27,7 +27,7 @@ local function scenario(opts)
     G.SpawnPrefab=function(n)assert(n=="minisign_item");return item end
     p.components={health=health,inventory=inv,builder=b,playercontroller={}}
     p.replica={inventory=inv,builder=b}
-    G.ThePlayer=opts.server and nil or p
+    if not opts.server then G.ThePlayer=p end
     local env={GLOBAL=G,type=type,tostring=tostring,math=math,table=table,string=string,ipairs=ipairs,pairs=pairs,print=print,
        GetModConfigData=function(k)return cfg[k]end,AddPlayerPostInit=function(f)f(p)end}
     assert(env.assert==nil and env.pcall==nil and getmetatable(env)==nil)
