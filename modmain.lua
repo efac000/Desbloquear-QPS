@@ -2337,7 +2337,7 @@ end
 -- QPS_VANILLA_TERRAIN_END
 
 
--- QPS_GP_PASSIVE_R3_BEGIN
+-- QPS_GP_PASSIVE_R4_BEGIN
 -- Bound only GP 3.2.0's passive marker refresh work. The active placer,
 -- OnUpdate, snapping, deploy tests, network actions and ranges stay upstream.
 -- GP computes a budget from FRAMES (1/30), but calls it on wall updates.
@@ -2358,6 +2358,37 @@ do
         src = src:gsub("\\", "/")
         return src:find("workshop-351325790/modmain.lua", 1, true) ~= nil
             or src:find("/322330/351325790/modmain.lua", 1, true) ~= nil
+    end
+    -- Only passive GP queue bookkeeping and verified Ocean Tree Range Indicator queries.
+    -- No change to actual ranges, placement tests, network, camera distance or render FPS.
+    local function QPS_CompactGridQueue(cmp)
+        local q=cmp.refresh_queue
+        local size=cmp.grid_size
+        if type(size)~="number" or size~=size or size<0 or size>128 then return true end
+        local n=#q
+        -- A square encloses the supported GP lattice. Allow normal queues unchanged.
+        if n<=math.max(64,(2*size+1)^2) then return true end
+        local seen,keep={},{}
+        for i=n,1,-1 do
+            local e=q[i]
+            if type(e)~="table" or type(e[1])~="number" or type(e[2])~="number"
+                or e[1]~=e[1] or e[2]~=e[2] or math.abs(e[1])==math.huge or math.abs(e[2])==math.huge then
+                return false -- do not mutate a foreign/malformed queue
+            end
+            local x,z=e[1],e[2]
+            local row=cmp.build_grid[x]
+            local pos=cmp.build_grid_positions[x]
+            if (row and type(row)~="table") or (pos and type(pos)~="table") then return false end
+            if row and row[z] and pos and pos[z] then
+                local sx=seen[x]
+                if not sx then sx={};seen[x]=sx end
+                if not sx[z] then sx[z]=true;keep[#keep+1]=e end
+            end
+        end
+        -- Keep the same table and newest-first priority, including the newest entry identity.
+        for i=1,#keep do q[i]=keep[#keep-i+1] end
+        for i=#keep+1,n do q[i]=nil end
+        return true
     end
     local function Install(c)
         if type(clock) ~= "function" or c._qps_gp_passive_r3 then return end
@@ -2385,6 +2416,11 @@ do
                 or (remaining ~= nil and remaining ~= false and type(remaining) ~= "number") then
                 return refresh(self, remaining, ...)
             end
+            if #self.refresh_queue == 0 then return end
+            -- Rapid mouse movement/zoom may enqueue stale/duplicate lattice coordinates
+            -- faster than the R3 passive budget drains them. Compact only over-capacity
+            -- queues; preserve latest priority and keep the real placement path untouched.
+            if not QPS_CompactGridQueue(self) then return refresh(self, remaining, ...) end
             if type(remaining) == "number" and remaining <= 0 then return end
             if #self.refresh_queue == 0 then return end
             local now = pace_clock()
@@ -2413,10 +2449,94 @@ do
             end
             if not reported then
                 reported = true
-                GLOBAL.print("[QPS R3] GP 3.2.0: passive refresh budget active; cursor and FPS unchanged")
+                GLOBAL.print("[QPS R4] GP 3.2.0: passive refresh budget and queue compaction active; cursor and FPS unchanged")
             end
         end
     end
     AddComponentPostInit("placer", Install)
 end
--- QPS_GP_PASSIVE_R3_END
+-- QPS_GP_PASSIVE_R4_END
+
+-- QPS_OCEAN_RANGE_R4_BEGIN
+do
+    local G=GLOBAL
+    local dbg=rawget(G,"debug")
+    local tick=rawget(G,"GetTick")
+    local function source(fn,first,last)
+        if type(fn)~="function" or not dbg or type(dbg.getinfo)~="function" then return false end
+        local ok,i=pcall(dbg.getinfo,fn,"S")
+        if not ok or not i or type(i.source)~="string" then return false end
+        local s=i.source:gsub("\\","/")
+        return (s:find("workshop-2573375368/modmain.lua",1,true) or s:find("/322330/2573375368/modmain.lua",1,true))
+            and i.linedefined==first and i.lastlinedefined==last
+    end
+    local by_original={}
+    local patched={}
+    local logged=false
+    local function make_query(original)
+        local world,input,sim,lasttick,x,y,z
+        local results={}
+        return function(obj,range)
+            local w,inp,ts=rawget(G,"TheWorld"),rawget(G,"Input"),rawget(G,"TheSim")
+            local tune=rawget(G,"TUNING")
+            if not w or not inp or not ts or not tune or type(tick)~="function" or type(G.setmetatable)~="function"
+                or type(range)~="number" or (range~=tune.SHADE_CANOPY_RANGE and range~=tune.SHADE_CANOPY_RANGE_SMALL)
+                or not obj or not obj.IsValid or not obj:IsValid() then return original(obj,range) end
+            local t=tick()
+            local p=inp:GetWorldPosition()
+            if type(t)~="number" or t~=t or not p or type(p.x)~="number" or type(p.y)~="number" or type(p.z)~="number"
+                or p.x~=p.x or p.y~=p.y or p.z~=p.z then return original(obj,range) end
+            if world~=w or input~=inp or sim~=ts or lasttick~=t or x~=p.x or y~=p.y or z~=p.z then
+                world,input,sim,lasttick,x,y,z=w,inp,ts,t,p.x,p.y,p.z
+                results={}
+            end
+            local set=results[range]
+            if not set then
+                set=G.setmetatable({}, {__mode="k"})
+                local ents=ts:FindEntities(x,y,z,range)
+                if type(ents)~="table" then return original(obj,range) end
+                for _,ent in pairs(ents) do set[ent]=true end
+                results[range]=set
+            end
+            return set[obj]==true
+        end
+    end
+    -- Native AddOnUpdateFn/RemoveOnUpdateFn receive the original callback identity.
+    -- Replace only its private query upvalue, not the callback, global FindEntities or mod files.
+    AddComponentPostInit("updatelooper",function(c)
+        if not dbg or type(dbg.getupvalue)~="function" or type(dbg.setupvalue)~="function" or type(tick)~="function" then return end
+        local cls=G.require("components/updatelooper")
+        local add=c.AddOnUpdateFn
+        if add~=cls.AddOnUpdateFn or c._qps_ocean_range_r4 then return end
+        c._qps_ocean_range_r4=true
+        c.AddOnUpdateFn=function(self,fn,...)
+            if cls.AddOnUpdateFn==add and (source(fn,42,62) or source(fn,65,85) or source(fn,88,108)) and not patched[fn] then
+                local idx=rawget(G,"KnownModIndex")
+                local ok,info
+                if idx and type(idx.GetModInfo)=="function" then ok,info=pcall(idx.GetModInfo,idx,"workshop-2573375368") end
+                if ok and type(info)=="table" and info.version=="1.0" then
+                    for i=1,32 do
+                        local good,name,value=pcall(dbg.getupvalue,fn,i)
+                        if not good or not name then break end
+                        if name=="CheckForObjInRange" then
+                            if source(value,28,39) then
+                                local replacement=by_original[value] or make_query(value)
+                                local changed,up=pcall(dbg.setupvalue,fn,i,replacement)
+                                if changed and up==name then
+                                    by_original[value]=replacement;patched[fn]=true
+                                    if not logged then logged=true;G.print("[QPS R4] Ocean Tree: passive range query shared per tick") end
+                                end
+                            else
+                                for _,replacement in pairs(by_original) do if value==replacement then patched[fn]=true;break end end
+                            end
+                            break
+                        end
+                    end
+                end
+            end
+            return add(self,fn,...)
+        end
+    end)
+end
+-- QPS_OCEAN_RANGE_R4_END
+
