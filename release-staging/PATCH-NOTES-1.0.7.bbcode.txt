@@ -1,0 +1,30 @@
+[h1]Desbloquear QPS — Atualização 1.0.7[/h1]
+
+[h2]Construção e posicionamento[/h2]
+[list]
+[*]A prévia de placas e outras construções passa a sinalizar à DLL quando o posicionamento está ativo. A proteção expira se a interface parar de renová-la e respeita a opção de interpolação do jogador.
+[*]Com o [b]Geometric Placement 3.2.0[/b], a atualização dos marcadores da grade é dividida em etapas. A limpeza de filas grandes começa pelas coordenadas recentes e descarta repetições e posições obsoletas no trecho analisado.
+[*]O cursor, o encaixe, a distância e a validação da construção continuam sob controle do jogo e do mod de posicionamento.
+[/list]
+
+[h2]Indicadores e interface[/h2]
+[list]
+[*]Com o [b]Ocean Tree Range Indicator 1.0[/b], indicadores que consultam a mesma área podem compartilhar a busca durante uma atualização da simulação.
+[*]A busca é renovada quando mudam o mundo, o raio ou a posição do cursor. Se a posição da árvore contradiz o resultado armazenado, o QPS consulta novamente o indicador original.
+[*]Prévias removidas ou inválidas recebem tratamento adicional durante a atualização da interface.
+[/list]
+
+[h2]Desempenho e estabilidade[/h2]
+[list]
+[*]Corrigido o controle dos elementos de animação em modelos com até 512 elementos.
+[*]Em sequências de quadros lentos, a proteção adaptativa pode suspender temporariamente a interpolação opcional. Ela permite retomá-la quando o tempo dos quadros se estabiliza.
+[*]As opções de FPS acima de 144 continuam disponíveis.
+[/list]
+
+[h2]Instalação e atualização[/h2]
+[list]
+[*]O instalador verifica o cliente Windows de 64 bits, a DLL e o INI do pacote. Ele preserva as configurações pessoais e recusa DLLs desconhecidas no fluxo automático.
+[*]A instalação do complemento não cria outra cópia do mod da Workshop. O BAT informa se instalou, atualizou ou encontrou a mesma DLL.
+[/list]
+
+[b]Importante:[/b] Para atualizar da versão 1.0.6, feche o jogo, atualize o mod pela Steam, extraia o ZIP inteiro do complemento 1.0.7 e execute [b]INSTALAR DLL.bat[/b].
