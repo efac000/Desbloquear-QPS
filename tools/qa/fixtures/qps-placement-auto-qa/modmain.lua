@@ -60,12 +60,12 @@ local function execute(p)
         local set, skel = G.HyperSmooth_SetPlacementGuard, G.HyperSmooth_SetSkeletal
         if not pc or not inv or not b or type(get) ~= "function" or type(status) ~= "function"
             or type(stats) ~= "function" or type(set) ~= "function" or type(skel) ~= "function"
-            or not G.HyperSmooth_Version or G.HyperSmooth_Version() ~= "DST-HyperSmooth/2.5.1-qa" then
+            or not G.HyperSmooth_Version or G.HyperSmooth_Version() ~= "DST-HyperSmooth/2.5.2-qa" then
             log("CLIENT_BLOCKED", "candidate API/actor"); return
         end
         local info = G.KnownModIndex:GetModInfo("qps-107-qa-issue87")
         if not info or info.version ~= "1.0.7" then log("CLIENT_BLOCKED","candidate alias/version"); return end
-        log("RUN_BEGIN","candidate=1.0.7 native=2.5.1-qa forest-only")
+        log("RUN_BEGIN","candidate=1.0.7 native=2.5.2-qa forest-only")
         local fps0, skel0 = status()
         local owned_build, owned_active, changed_skel = false, false, false
         local function cleanup()
