@@ -2346,6 +2346,8 @@ do
     local dbg = rawget(GLOBAL, "debug")
     local oslib = rawget(GLOBAL, "os")
     local clock = oslib and oslib.clock
+    -- Engine real time for scheduling; GP clock for the cost within a call.
+    local pace_clock = rawget(GLOBAL, "GetTimeRealSeconds") or clock
     local next_refresh, last_clock, owner = 0, nil, nil
     local reported = false
     local function GP(fn)
@@ -2360,8 +2362,8 @@ do
     local function Install(c)
         if type(clock) ~= "function" or c._qps_gp_passive_r3 then return end
         local cls = GLOBAL.require("components/placer")
-        local refresh, point = c.RefreshBuildGrid, c.RefreshGridPoint
-        if not GP(cls.OnUpdate) or not GP(refresh) or not GP(point)
+        local refresh, point, update = c.RefreshBuildGrid, c.RefreshGridPoint, cls.OnUpdate
+        if not GP(update) or not GP(refresh) or not GP(point)
             or refresh ~= cls.RefreshBuildGrid or point ~= cls.RefreshGridPoint then return end
         local idx = rawget(GLOBAL, "KnownModIndex")
         if not idx or type(idx.GetModInfo) ~= "function" then return end
@@ -2370,20 +2372,23 @@ do
         c._qps_gp_passive_r3 = true
         c.RefreshBuildGrid = function(self, remaining, ...)
             local current = cls.RefreshBuildGrid
-            if current ~= refresh then return current(self, remaining, ...) end
+            if current ~= refresh then
+                if type(current) == "function" then return current(self, remaining, ...) end
+                return refresh(self, remaining, ...)
+            end
             local player, world = rawget(GLOBAL, "ThePlayer"), rawget(GLOBAL, "TheWorld")
             -- Avoid the separate experimental tile pooling implementation.
             if not player or not world or self.builder ~= player or self.snap_to_tile
                 or self.RefreshGridPoint ~= point or cls.RefreshGridPoint ~= point
-                or not GP(cls.OnUpdate) or type(self.refresh_queue) ~= "table"
+                or cls.OnUpdate ~= update or type(self.refresh_queue) ~= "table"
                 or type(self.build_grid) ~= "table" or type(self.build_grid_positions) ~= "table"
                 or (remaining ~= nil and remaining ~= false and type(remaining) ~= "number") then
                 return refresh(self, remaining, ...)
             end
             if type(remaining) == "number" and remaining <= 0 then return end
             if #self.refresh_queue == 0 then return end
-            local now = clock()
-            if type(now) ~= "number" or now ~= now then return refresh(self, remaining, ...) end
+            local now = pace_clock()
+            if type(now) ~= "number" or now ~= now or now == math.huge or now == -math.huge then return refresh(self, remaining, ...) end
             if owner ~= world or (last_clock and now < last_clock) then
                 owner, next_refresh = world, 0
             end
@@ -2394,7 +2399,7 @@ do
             -- An individual upstream test cannot be preempted safely.
             next_refresh = now + 1/60
             local allowance = type(remaining) == "number" and math.min(remaining, 0.0015) or 0.0015
-            local deadline = now + allowance
+            local deadline = clock() + allowance
             for i = 1, math.min(32, #self.refresh_queue) do
                 if i > 1 and clock() >= deadline then break end
                 local queue = self.refresh_queue
