@@ -1301,23 +1301,13 @@ struct ThreadLocalAnimState {
             const int64_t now = NowQpc();
             cachedQpc = now;
             qpcCountdown = 16;
-            // Safety reset if g_frameSeq hasn't ticked for >10ms (e.g. loading / paused screen)
-            const double spanUs = static_cast<double>(now - frameAnimStartQpc) * g_qpcToUs;
-            if (spanUs > 10000.0) {
-                FlushCounters();
-                frameAnimStartQpc = now;
-                frameHookAccumQpc = 0;
-                frameTweenEnts = 0;
-                frameTweenBones = 0;
-                frameShedCount = 0;
-                frameShedLevel = 0;
-            } else {
-                const double workUs = static_cast<double>(frameHookAccumQpc) * g_qpcToUs;
-                if (workUs > 1500.0 || frameTweenEnts >= 480) {
-                    frameShedLevel = 2;
-                } else if (workUs > 850.0 || frameTweenEnts >= 240) {
-                    frameShedLevel = 1;
-                }
+            // Refill only on real frame sequence change, never merely because a slow frame is >10ms.
+            // If loading stops the sequence, optional interpolation stays shed until rendering resumes.
+            const double workUs = static_cast<double>(frameHookAccumQpc) * g_qpcToUs;
+            if (workUs >= 1500.0 || frameTweenEnts >= 480) {
+                frameShedLevel = 2;
+            } else if (workUs >= 850.0 || frameTweenEnts >= 240) {
+                frameShedLevel = 1;
             }
         } else {
             --qpcCountdown;
@@ -1712,15 +1702,20 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
     constexpr float kDupMaxDistSq = 48.0f * 48.0f;
     int16_t headLS[kHashSize];
     int16_t nextLS[kMaxAnimElements];
+    int16_t head0LS[kHashSize];
+    int16_t next0LS[kMaxAnimElements];
     uint8_t f0BucketCnt[kHashSize];
     uint64_t usedF1[(kMaxAnimElements + 63u) / 64u] = {};
     static_assert(sizeof(usedF1) * 8u >= kMaxAnimElements, "bone bitset coverage");
 
     if (useHash) {
         memset(headLS, -1, sizeof(headLS));
+        memset(head0LS, -1, sizeof(head0LS));
         memset(f0BucketCnt, 0, sizeof(f0BucketCnt));
-        for (uint32_t k = 0; k < n0; ++k) {
+        for (int32_t k = static_cast<int32_t>(n0) - 1; k >= 0; --k) {
             const uint32_t h = ((f0.elements[k].layer_hash * 2654435761u) ^ f0.elements[k].symbol_hash) & kHashMask;
+            next0LS[k] = head0LS[h];
+            head0LS[h] = static_cast<int16_t>(k);
             if (f0BucketCnt[h] < 255) ++f0BucketCnt[h];
         }
         // Reverse-insert f1 so bucket chains traverse in strict ascending index order (0, 1, 2, ...)
@@ -1751,7 +1746,7 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
             const uint32_t h = ((lhash * 2654435761u) ^ shash) & kHashMask;
             uint32_t cnt0LS = 0, cnt0Exact = 0;
             if (f0BucketCnt[h] > 1) {
-                for (uint32_t k = 0; k < n0; ++k) {
+                for (int16_t k = head0LS[h]; k >= 0; k = next0LS[k]) {
                     const AnimElement& ek = f0.elements[k];
                     if (ek.symbol_hash == shash && ek.layer_hash == lhash) {
                         ++cnt0LS;
