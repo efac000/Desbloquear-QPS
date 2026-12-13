@@ -1799,7 +1799,9 @@ AddClassPostConstruct("screens/playerhud", function(self)
     local set_world_hud = rawget(GLOBAL, "HyperSmooth_SetWorldHudActive")
     local hud_lease_accum = 1
     local function ValidPreview(ent)
-        return ent ~= nil and ent:IsValid()
+        if type(ent) ~= "table" or type(ent.IsValid) ~= "function" then return false end
+        local ok, valid = pcall(ent.IsValid, ent)
+        return ok and valid == true
     end
     self.OnUpdate = function(hud, dt)
         if old_OnUpdate then
@@ -2368,8 +2370,10 @@ do
         local n=#q
         -- A square encloses the supported GP lattice. Allow normal queues unchanged.
         if n<=math.max(64,(2*size+1)^2) then return true end
+        -- Work on a bounded suffix. Leave the older prefix in place for following calls.
+        local base=math.max(0,n-256)
         local seen,keep={},{}
-        for i=n,1,-1 do
+        for i=n,base+1,-1 do
             local e=q[i]
             if type(e)~="table" or type(e[1])~="number" or type(e[2])~="number"
                 or e[1]~=e[1] or e[2]~=e[2] or math.abs(e[1])==math.huge or math.abs(e[2])==math.huge then
@@ -2386,8 +2390,8 @@ do
             end
         end
         -- Keep the same table and newest-first priority, including the newest entry identity.
-        for i=1,#keep do q[i]=keep[#keep-i+1] end
-        for i=#keep+1,n do q[i]=nil end
+        for i=1,#keep do q[base+i]=keep[#keep-i+1] end
+        for i=base+#keep+1,n do q[i]=nil end
         return true
     end
     local function Install(c)
@@ -2449,7 +2453,7 @@ do
             end
             if not reported then
                 reported = true
-                GLOBAL.print("[QPS R4] GP 3.2.0: passive refresh budget and queue compaction active; cursor and FPS unchanged")
+                GLOBAL.print("[QPS R5] GP 3.2.0: passive refresh budget and queue compaction active; cursor and FPS unchanged")
             end
         end
     end
@@ -2471,7 +2475,7 @@ do
             and i.linedefined==first and i.lastlinedefined==last
     end
     local by_original={}
-    local patched={}
+    local patched=type(G.setmetatable)=="function" and G.setmetatable({}, {__mode="k"}) or {}
     local logged=false
     local function make_query(original)
         local world,input,sim,lasttick,x,y,z
@@ -2481,7 +2485,8 @@ do
             local tune=rawget(G,"TUNING")
             if not w or not inp or not ts or not tune or type(tick)~="function" or type(G.setmetatable)~="function"
                 or type(range)~="number" or (range~=tune.SHADE_CANOPY_RANGE and range~=tune.SHADE_CANOPY_RANGE_SMALL)
-                or not obj or not obj.IsValid or not obj:IsValid() then return original(obj,range) end
+                or type(ts.FindEntities)~="function" or type(inp.GetWorldPosition)~="function"
+                or not obj or type(obj.IsValid)~="function" or not obj:IsValid() then return original(obj,range) end
             local t=tick()
             local p=inp:GetWorldPosition()
             if type(t)~="number" or t~=t or not p or type(p.x)~="number" or type(p.y)~="number" or type(p.z)~="number"
@@ -2498,7 +2503,22 @@ do
                 for _,ent in pairs(ents) do set[ent]=true end
                 results[range]=set
             end
-            return set[obj]==true
+            -- A tree can spawn or cross the boundary between two callbacks in one tick.
+            -- Re-check contradictory membership with the original engine query.
+            local inside=set[obj]==true
+            local tr=obj.Transform
+            if tr and type(tr.GetWorldPosition)=="function" then
+                local ox,oy,oz=tr:GetWorldPosition()
+                if type(ox)~="number" or type(oy)~="number" or type(oz)~="number" then
+                    return original(obj,range)
+                end
+                local dx,dy,dz=ox-x,oy-y,oz-z
+                if inside~=(dx*dx+dy*dy+dz*dz<=range*range) then
+                    results[range]=nil
+                    return original(obj,range)
+                end
+            end
+            return inside
         end
     end
     -- Native AddOnUpdateFn/RemoveOnUpdateFn receive the original callback identity.
@@ -2524,7 +2544,7 @@ do
                                 local changed,up=pcall(dbg.setupvalue,fn,i,replacement)
                                 if changed and up==name then
                                     by_original[value]=replacement;patched[fn]=true
-                                    if not logged then logged=true;G.print("[QPS R4] Ocean Tree: passive range query shared per tick") end
+                                    if not logged then logged=true;G.print("[QPS R5] Ocean Tree: passive range query shared per tick") end
                                 end
                             else
                                 for _,replacement in pairs(by_original) do if value==replacement then patched[fn]=true;break end end

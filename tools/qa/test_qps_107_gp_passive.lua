@@ -2,7 +2,7 @@
 -- refresh function. No third-party code in this repository.
 local path=assert(arg[1]);local gp_path=assert(arg[2])
 local file=assert(io.open(path,"rb"));local source=file:read("*a");file:close()
-local block=assert(source:match("(%-%- QPS_GP_PASSIVE_R3_BEGIN.-%-%- QPS_GP_PASSIVE_R3_END)"))
+local block=assert(source:match("(%-%- QPS_GP_PASSIVE_R4_BEGIN.-%-%- QPS_GP_PASSIVE_R4_END)"))
 local now,cost,checks=0,.00012,0
 local wall=nil
 local inspections=0
