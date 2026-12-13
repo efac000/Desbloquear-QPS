@@ -48,6 +48,7 @@ with tempfile.TemporaryDirectory(prefix="qps107-unit-") as d:
 using LONG = long;
 std::atomic<LONG> g_skeletalTweenEnabled{1};
 std::atomic<uint64_t> g_placementGuardUntilMs{0};
+std::atomic<LONG> g_pressureGuardEnabled{1},g_pressureGuardActive{0};
 uint64_t nowMs=1000;
 uint64_t GetTickCount64(){return nowMs;}
 double g_qpcToUs=0.1;
@@ -68,6 +69,9 @@ auto g_luaPushBoolean=&pushbool;
 int main(){
     ThreadLocalAnimState t;
     assert(!SkipOptionalAnimWork());
+    g_pressureGuardActive=1; assert(SkipOptionalAnimWork());
+    g_pressureGuardEnabled=0; assert(!SkipOptionalAnimWork());
+    g_pressureGuardActive=0; g_pressureGuardEnabled=1;
     input=1; assert(LuaHyperSmoothSetPlacementGuard(nullptr)==1 && result==1);
     assert(SkipOptionalAnimWork());
     assert(g_skeletalTweenEnabled.load()==1);
