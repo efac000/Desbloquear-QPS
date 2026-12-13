@@ -9,6 +9,7 @@ client_only_mod = false
 server_only_mod = false
 configuration_options = {
     {name="armed", label="Autorizar QA descartável", options={{description="Não",data=false},{description="Sim",data=true}}, default=false},
+    {name="title", label="Título exato DSTQA", options={{description="Não configurado",data="UNSET"}}, default="UNSET"},
     {name="session", label="Sessão autorizada", options={{description="Não configurada",data="UNSET"}}, default="UNSET"},
     {name="actor", label="Ator QA autorizado", options={{description="Não configurado",data="UNSET"}}, default="UNSET"},
 }
