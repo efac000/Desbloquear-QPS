@@ -1,3 +1,9 @@
+# 1.0.8 - candidata de compatibilidade GP, 13/12/2026
+
+- Retira o limite adicional de atualizacao da grade GP; as cores e o orcamento voltam a ser definidos pelo proprio GP, inclusive com pooling experimental.
+- DLL R7 e INI inalterados; demais correcoes 1.0.7 mantidas.
+- Sem homologacao grafica; PRE_QA_NO_GO / RELEASE_NO_GO.
+
 # 1.0.7 R7 - candidata nativa, 13/12/2026
 
 - Inicializacao: assinaturas ambiguas ou malformadas nao autorizam hooks.

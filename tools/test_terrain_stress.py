@@ -23,12 +23,12 @@ for i=1,6000 do
     for _,e in pairs(c.build_grid[1]) do
         assert(e.valid and not seen[e]);seen[e]=true
     end
-    c:RefreshBuildGrid(0)
+    c:RefreshBuildGrid(-1)
     assert(#c.refresh_queue==n)
     while #c.refresh_queue>0 do
         local old=#c.refresh_queue
         c:RefreshBuildGrid(nil)
-        assert(#c.refresh_queue<=old and old-#c.refresh_queue<=4)
+        assert(#c.refresh_queue==0 and old>0)
     end
     assert(c.checked==n)
     c:RemoveBuildGrid()

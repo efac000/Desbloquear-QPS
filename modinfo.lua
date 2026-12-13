@@ -6,7 +6,7 @@ Para liberar FPS acima de 60, instale a DLL incluída em bin64.
 Mod de cliente, sem exigir o HyperSmooth antigo ou instalação no servidor.
 ]]
 author = "café"
-version = "1.0.7"
+version = "1.0.8"
 
 api_version = 10
 dst_compatible = true
@@ -305,7 +305,7 @@ configuration_options = {
     {
         name = "terrain_grid_pool",
         label = "Grade de terreno (experimental)",
-        hover = "Grade leve com pre-carregamento, reutilizacao e atualizacao em lotes para Geometric Placement 3.2.0. Experimental; desative se houver problemas.",
+        hover = "Grade leve com pre-carregamento, reutilizacao e atualizacao original para Geometric Placement 3.2.0. Experimental; desative se houver problemas.",
         options = {
             { description = "Desativado", data = false },
             { description = "Ativado", data = true },

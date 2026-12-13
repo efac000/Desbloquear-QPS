@@ -2,7 +2,7 @@
 
 <img src="icone-workshop-512.png" width="148" alt="Ícone do Desbloquear QPS: chave inglesa apertando um parafuso">
 
-**Versão 1.0.7 • Português brasileiro • Don't Starve Together • Windows 64 bits**
+**Versão 1.0.8 • Português brasileiro • Don't Starve Together • Windows 64 bits**
 
 Candidata R5 em validação. O download público continua em 1.0.6. Os endereços de versão abaixo só serão ativados após a autorização de publicação. A revisão limita o trabalho de manutenção das grades e revalida indicadores durante o mesmo tick.
 
@@ -20,7 +20,7 @@ A página mostra automaticamente a versão atual, um botão grande para **Baixar
 
 **Assinou o Desbloquear QPS pela Steam Workshop?** Instale somente a DLL.
 
-1. [Baixe o ZIP pequeno (DLL + INI)](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.7/Desbloquear-QPS-DLL-Windows-x64.zip) e extraia todos os arquivos.
+1. [Baixe o ZIP pequeno (DLL + INI)](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.8/Desbloquear-QPS-DLL-Windows-x64.zip) e extraia todos os arquivos.
 2. Abra a pasta extraída Desbloquear QPS e dê dois cliques em **INSTALAR DLL.bat**. Confirme a autorização do Windows, se for solicitada.
 
 Pronto! O instalador encontra a pasta do DST, coloca somente os arquivos nativos necessários, preserva o INI e faz backups. **Não instala uma segunda cópia do mod.** Se já existir outra DLL diferente, para por segurança. Feche o jogo antes de executar.
@@ -31,9 +31,9 @@ Sem comandos ou PowerShell. Consulte o [guia simples](docs/BAIXAR_DLL.md) para m
 
 **Já assinou o Desbloquear QPS na Steam? Não instale o mod outra vez. Baixe apenas a DLL.**
 
-**[BAIXAR ZIP PEQUENO — DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.7/Desbloquear-QPS-DLL-Windows-x64.zip)**
+**[BAIXAR ZIP PEQUENO — DLL + INI](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.8/Desbloquear-QPS-DLL-Windows-x64.zip)**
 
-Prefere os arquivos separados? [Baixar dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.7/dinput8.dll) · [Baixar dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.7/dst_fps.ini).
+Prefere os arquivos separados? [Baixar dinput8.dll](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.8/dinput8.dll) · [Baixar dst_fps.ini](https://github.com/efac000/Desbloquear-QPS/releases/download/v1.0.8/dst_fps.ini).
 
 **Instalação manual em três passos:**
 
@@ -48,8 +48,8 @@ Prefere os arquivos separados? [Baixar dinput8.dll](https://github.com/efac000/D
 ## Outros downloads
 
 - **[Versão completa com DLL e instalador](https://github.com/efac000/Desbloquear-QPS/releases/latest)** — indicada para todos os jogadores do Windows 64 bits.
-- [Pacote completo armazenado no repositório](pacotes/Desbloquear-QPS-v1.0.7-Completo.zip).
-- [Pacote exclusivo para Steam Workshop](pacotes/Desbloquear-QPS-v1.0.7-Workshop.zip).
+- [Pacote completo armazenado no repositório](pacotes/Desbloquear-QPS-v1.0.8-Completo.zip).
+- [Pacote exclusivo para Steam Workshop](pacotes/Desbloquear-QPS-v1.0.8-Workshop.zip).
 - [Ícone da Workshop, 512 × 512](icone-workshop-512.png).
 
 O pacote completo contém os arquivos do mod, a DLL `dinput8.dll`, o arquivo `dst_fps.ini`, o instalador opcional e a documentação.
@@ -117,7 +117,7 @@ Se o jogo está em outra unidade, acrescente `-PastaJogo "D:\SteamLibrary\steama
 
 ## Para quem vai publicar na Workshop
 
-Use somente o [pacote da Workshop](pacotes/Desbloquear-QPS-v1.0.7-Workshop.zip) e a imagem `icone-workshop-512.png`. **Não publique o código C++, os pacotes ZIP, os arquivos de compilação nem a DLL dentro do item Workshop.** Inclua na descrição o link para instalar a DLL a partir deste repositório. Veja [o roteiro de publicação e texto pronto](docs/PUBLICACAO_WORKSHOP.md).
+Use somente o [pacote da Workshop](pacotes/Desbloquear-QPS-v1.0.8-Workshop.zip) e a imagem `icone-workshop-512.png`. **Não publique o código C++, os pacotes ZIP, os arquivos de compilação nem a DLL dentro do item Workshop.** Inclua na descrição o link para instalar a DLL a partir deste repositório. Veja [o roteiro de publicação e texto pronto](docs/PUBLICACAO_WORKSHOP.md).
 
 ## Compatibilidade, autoria e licenças
 

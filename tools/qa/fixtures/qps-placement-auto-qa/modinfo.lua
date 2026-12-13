@@ -1,4 +1,4 @@
-name = "QPS 1.0.7 — QA automático (NÃO PUBLICAR)"
+name = "QPS 1.0.8 — QA automático (NÃO PUBLICAR)"
 description = "Fixture isolada. Exige autorização, sessão e ator exatos. Somente Hospedar jogo descartável."
 author = "café / DST MODS"
 version = "0.1.0"

@@ -46,7 +46,8 @@ RefreshGridPoint=function(c,x,z)
     if e then e.hidden=false;c.checked=(c.checked or 0)+1 end
     if c.after_refresh then c:after_refresh() end
 end,
-RefreshBuildGrid=function(c)
+RefreshBuildGrid=function(c,remaining)
+    if remaining and remaining<0 then return end
     while #c.refresh_queue>0 do local pt=table.remove(c.refresh_queue);c:RefreshGridPoint(pt[1],pt[2]) end
 end
 }
@@ -109,15 +110,15 @@ local a=init(function(fn)
 end)
 assert(a._qps_terrain_pool and a.OnUpdate==a.original_update);grid(a,25)
 a:OnUpdate(0);assert(a.wrapper_calls==2)
-assert(#a.refresh_queue>=21 and #a.refresh_queue<25)
+assert(#a.refresh_queue==0)
 -- rebuild queue for existing budget assertions
 a.refresh_queue={};a.checked=0
 for i=1,25 do a.refresh_queue[i]={1,i};a.build_grid[1][i].hidden=true end
 assert(_G.spawned==0 and light==25)
 local first=a.build_grid[1][1];assert(first.prefab=="tile_outline" and first.hidden)
-a:RefreshBuildGrid(0);assert(#a.refresh_queue==25)
+a:RefreshBuildGrid(-1);assert(#a.refresh_queue==25)
 a.after_refresh=function(c) clock_offset=clock_offset+0.009;c.after_refresh=nil end
-a:RefreshBuildGrid(nil);assert(#a.refresh_queue==24)
+a:RefreshBuildGrid(nil);assert(#a.refresh_queue==0)
 assert(not table.concat(logs, '\n'):find('refresh lento',1,true), 'slow refresh must not log inline')
 while #a.refresh_queue>0 do a:RefreshBuildGrid(nil) end
 assert(a.checked==25 and not first.hidden)
@@ -147,4 +148,4 @@ local _, cycle_logs=all:gsub("ciclos=","")
 assert(first_logs==1 and cycle_logs==1, "diagnostic spam must not scale with cursor churn")
 assert(all:find("fallback: source_RefreshBuildGrid",1,true))
 assert(all:find("OnUpdate preservado",1,true))
-print("PASS: unchanged opaque OnUpdate, bypass preserved, GP method guard, prewarm 25, light markers, capped refresh, pool, expiry, world reset, telemetry")
+print("PASS: unchanged opaque OnUpdate, bypass preserved, GP method guard, prewarm 25, light markers, original refresh policy, pool, expiry, world reset, telemetry")

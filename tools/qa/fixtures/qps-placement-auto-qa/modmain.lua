@@ -68,9 +68,9 @@ local function execute(p)
             log("CLIENT_BLOCKED", "candidate API/actor"); return
         end
         if not G.KnownModIndex or type(G.KnownModIndex.GetModInfo)~="function" then log("CLIENT_BLOCKED","mod index"); return end
-        local info = G.KnownModIndex:GetModInfo("qps-107-qa-issue87")
-        if not info or info.version ~= "1.0.7" then log("CLIENT_BLOCKED","candidate alias/version"); return end
-        log("RUN_BEGIN","candidate=1.0.7-R5 native=2.5.2-qa forest-only")
+        local info = G.KnownModIndex:GetModInfo("qps-108-gp-qa")
+        if not info or info.version ~= "1.0.8" then log("CLIENT_BLOCKED","candidate alias/version"); return end
+        log("RUN_BEGIN","candidate=1.0.8-GP native=2.5.2-qa forest-only")
         local fps0, skel0 = status()
         local owned_build, owned_active, changed_skel = false, false, false
         local function cleanup()

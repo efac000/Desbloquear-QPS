@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Teste estatico para o pacote Desbloquear QPS v1.0.7 (nenhum arquivo modificado)."""
+"""Teste estatico para o pacote Desbloquear QPS v1.0.8 (nenhum arquivo modificado)."""
 from pathlib import Path
 import re, hashlib, struct, subprocess, shutil, sys
 from PIL import Image
@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 info=(ROOT/"modinfo.lua").read_text(encoding="utf-8-sig")
 assert 'name = "Desbloquear QPS"' in info
 assert 'author = "café"' in info
-assert 'version = "1.0.7"' in info
+assert 'version = "1.0.8"' in info
 assert 'client_only_mod = true' in info
 s=info.split("configuration_options = {",1)[1]
 names=re.findall(r'(?m)^\s*name = "([a-z_0-9]+)"',s)
@@ -123,8 +123,8 @@ for doc in ["README.md","docs/INSTALACAO.md","docs/BAIXAR_DLL.md",
     assert (ROOT/doc).is_file(),doc
 readme=(ROOT/"README.md").read_text(encoding="utf-8")
 assert "Desbloquear-QPS-DLL-Windows-x64.zip" in readme
-assert "releases/download/v1.0.7/dinput8.dll" in readme
-assert "releases/download/v1.0.7/dst_fps.ini" in readme
+assert "releases/download/v1.0.8/dinput8.dll" in readme
+assert "releases/download/v1.0.8/dst_fps.ini" in readme
 
 # O modinfo não pode depender dos globais Lua removidos pelo sandbox da Klei.
 bare = """local env = {}
@@ -149,10 +149,10 @@ print("PASS: textos da edição PT-BR / sandbox do modinfo / guias de instalaç�
 # Página estática de download (publicação via GitHub Pages em main/docs).
 site=(ROOT/"docs"/"index.html").read_text(encoding="utf-8")
 assert '<html lang="pt-BR">' in site
-assert "Candidata v1.0.7" in site
+assert "Candidata v1.0.8" in site
 assert "Desbloquear-QPS-DLL-Windows-x64.zip" in site
-assert "releases/download/v1.0.7/dinput8.dll" in site
-assert "releases/download/v1.0.7/dst_fps.ini" in site
+assert "releases/download/v1.0.8/dinput8.dll" in site
+assert "releases/download/v1.0.8/dst_fps.ini" in site
 assert "Instale em 3 passos" in site
 assert "ATENÇÃO: A DLL É NECESSÁRIA" in site
 assert "border:2px solid #f16d72" in site
@@ -189,7 +189,7 @@ primary=[a["href"] for a in links.links if "btn-main" in a.get("class","").split
 assert primary==[base+"Desbloquear-QPS-DLL-Windows-x64.zip"],primary
 for name in ["dinput8.dll","dst_fps.ini"]:
     assert any(a.get("href")==base+name for a in links.links),name
-assert "releases/download/v1.0.7/Desbloquear-QPS-v1.0.7-Completo.zip" in site
+assert "releases/download/v1.0.8/Desbloquear-QPS-v1.0.8-Completo.zip" in site
 assert not any("raw.githubusercontent.com" in a.get("href","") for a in links.links)
 assert "releases/latest" not in site.split("<script>")[-1] or "<script>" not in site
 assert "fetch(" not in site, "Dynamic version must not diverge from pinned assets"
@@ -212,7 +212,7 @@ assert run.returncode == 0, run.stderr
 print(run.stdout.strip())
 
 assert sha in installer and sha in wrapper, "Both installer entry points must verify the exact package DLL"
-assert 'Pacote Desbloquear QPS v1.0.7.' in wrapper
+assert 'Pacote Desbloquear QPS v1.0.8.' in wrapper
 assert 'Get-Process -Name "dontstarve*"' in installer and 'Get-Process -Name "dontstarve*"' in wrapper
 print("PASS: package hash pinned, version and process guards")
 

@@ -1,0 +1,14 @@
+[h1]Desbloquear QPS - Atualizacao 1.0.8[/h1]
+
+[h2]Geometric Placement[/h2]
+[list]
+[*]Restaurada a atualizacao original das cores e da validacao da grade, sem limite adicional imposto pelo QPS.
+[*]Preservados o orcamento de atualizacao do Geometric Placement, as cores configuradas, o encaixe e as regras de construcao.
+[*]A grade de terreno experimental tambem volta a usar a atualizacao original do Geometric Placement.
+[/list]
+
+[h2]Compatibilidade[/h2]
+[list]
+[*]Mantidas as outras correcoes da versao 1.0.7 e as opcoes de FPS, incluindo o modo Ilimitado.
+[*]A DLL R7 permanece identica; quem ja a instalou nao precisa reinstalar o binario.
+[/list]

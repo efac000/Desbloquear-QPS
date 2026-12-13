@@ -1,4 +1,4 @@
-ATUALIZACAO 1.0.7. SHA-256 da DLL: 66b39fb51d8e530a7aeadb104ae34dcafc9b54e29a2ca2a495da05e394a6677a.
+ATUALIZACAO 1.0.8. SHA-256 da DLL: 66b39fb51d8e530a7aeadb104ae34dcafc9b54e29a2ca2a495da05e394a6677a.
 
 Feche todos os processos DST. Use o ZIP inteiro desta revisao; um BAT antigo instala a DLL antiga contida nele. O INI atual e preservado. Nao misture com HyperSmooth Pure/Pro.
 

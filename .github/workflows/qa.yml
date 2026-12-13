@@ -33,6 +33,7 @@ jobs:
           /usr/bin/python3 tools/qa/test_qps_107.py
           lua5.1 tools/qa/test_qps_107_helper_env.lua
           /usr/bin/python3 tools/test_native_terrain_stress.py
+          /usr/bin/python3 tools/qa/test_gp_normal.py --lua lua5.1
       - name: Conferir pacotes distribuídos
         run: /usr/bin/python3 tools/gerar_pacotes.py --verificar
 

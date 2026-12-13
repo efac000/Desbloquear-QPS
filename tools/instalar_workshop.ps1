@@ -120,7 +120,7 @@ try {
     } else {
       Write-Host "JA ESTA ATUALIZADO COM SUCESSO! DLL verificada; nenhuma troca necessaria." -ForegroundColor Green
     }
-    Write-Host "Pacote Desbloquear QPS v1.0.7. Integridade SHA-256 confirmada." -ForegroundColor Green
+    Write-Host "Pacote Desbloquear QPS v1.0.8. Integridade SHA-256 confirmada." -ForegroundColor Green
     Write-Host "Voce ja pode abrir o DST e usar o mod."
   }
   if ($Simular) {

@@ -32,7 +32,6 @@ with tempfile.TemporaryDirectory() as folder:
     o.write_text('\n'.join(lines),encoding='utf8')
     block = d/'range.lua'
     end = '-- QPS_OCEAN_RANGE_R4_END'
-    block.write_text(source[source.index('-- QPS_GP_PASSIVE_R4_BEGIN'):source.index(end)],encoding='utf8')
+    block.write_text(source[source.index('-- QPS_OCEAN_RANGE_R4_BEGIN'):source.index(end)],encoding='utf8')
     subprocess.run(['lua','tools/qa/test_qps_range_r4.lua',block,g,o],cwd=root,check=True)
-    g.write_text(body,encoding='utf8')
-    subprocess.run(['lua','tools/qa/test_qps_107_gp_passive.lua','modmain.lua',g],cwd=root,check=True)
+    subprocess.run([sys.executable,'tools/qa/test_gp_normal.py','--gp',str(mods/'351325790'/'modmain.lua'),'--lua','lua'],cwd=root,check=True)

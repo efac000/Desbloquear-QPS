@@ -111,8 +111,8 @@ def main()->None:
     assert not any("/native_plugin/" in s or s.endswith(".ps1") for s in workshop)
     OUT.mkdir(parents=True,exist_ok=True)
     names=[
-      ("Desbloquear-QPS-v1.0.7-Completo.zip",full),
-      ("Desbloquear-QPS-v1.0.7-Workshop.zip",workshop),
+      ("Desbloquear-QPS-v1.0.8-Completo.zip",full),
+      ("Desbloquear-QPS-v1.0.8-Workshop.zip",workshop),
       ("Desbloquear-QPS-DLL-Windows-x64.zip",complemento),
     ]
     # Update the download card before assembling the full archive.
@@ -123,7 +123,7 @@ def main()->None:
         html = site.read_text(encoding="utf-8")
         card = f"{package.stat().st_size:,}".replace(",",".")+" bytes"
         digest = hashlib.sha256(package.read_bytes()).hexdigest()
-        html, count = re.subn(r'(?<=Pacote candidato v1\.0\.7: )[\d.]+ bytes', card, html)
+        html, count = re.subn(r'(?<=Pacote candidato v1\.0\.8: )[\d.]+ bytes', card, html)
         assert count == 1
         html, count = re.subn(r'(?<=overflow-wrap:anywhere">)[a-f0-9]{64}',digest,html)
         assert count == 1
