@@ -246,6 +246,8 @@ double g_qpcToUs = 0.1;
 
 std::atomic<LONG> g_currentFps{-1};
 std::atomic<LONG> g_skeletalTweenEnabled{1};
+// Short client-HUD lease: no permanent preference change, expires on disconnect/pause.
+std::atomic<uint64_t> g_placementGuardUntilMs{0};
 std::atomic<LONG> g_worldPosInterpEnabled{1};
 std::atomic<LONG> g_luaBridgeActive{0};
 std::atomic<int64_t> g_frameStartQpc{0};
@@ -1566,7 +1568,8 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
 
     const uint32_t curSimGen = g_clientSimTickGen.load(std::memory_order_relaxed);
     const int curSimHz = g_clientSimTickRate.load(std::memory_order_relaxed);
-    if (!tr.valid || tr.entity_key != key || tr.anim != animPtr) {
+    if (!tr.valid || tr.entity_key != key || tr.anim != animPtr ||
+        animUnseenSec > 0.16 || animUnseenSec < 0.0 || tr.sim_gen != curSimGen) {
         tr.entity_key = key;
         tr.anim = animPtr;
         tr.last_time = time;
@@ -1690,9 +1693,7 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
     const AnimFrame& f0 = anim->frames[idx0];
     const AnimFrame& f1 = anim->frames[idx1];
     uint32_t n0 = f0.num_elements, n1 = f1.num_elements;
-    if (n0 == 0 || !f0.elements || n1 == 0 || !f1.elements || n0 > kMaxAnimElements) return &f0;
-
-    const int64_t workStartQpc = ((tls.frameTweenEnts & 15u) == 0) ? NowQpc() : 0;
+    if (n0 == 0 || !f0.elements || n1 == 0 || !f1.elements || n0 > kMaxAnimElements || n1 > kMaxAnimElements) return &f0;
 
     AnimBufferSlot& bufSlot = tls.NextSlot(channel);
     bufSlot.frame = f0;
@@ -1712,7 +1713,8 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
     int16_t headLS[kHashSize];
     int16_t nextLS[kMaxAnimElements];
     uint8_t f0BucketCnt[kHashSize];
-    uint64_t usedF1[4] = { 0, 0, 0, 0 };
+    uint64_t usedF1[(kMaxAnimElements + 63u) / 64u] = {};
+    static_assert(sizeof(usedF1) * 8u >= kMaxAnimElements, "bone bitset coverage");
 
     if (useHash) {
         memset(headLS, -1, sizeof(headLS));
@@ -1905,11 +1907,6 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
         }
     }
 
-    if (workStartQpc != 0) {
-        // Sampled per-16-entity work estimator (avoids per-entity QPC overhead while bounding total hook time)
-        tls.frameHookAccumQpc += (NowQpc() - workStartQpc) * 16;
-    }
-
     if (tweenedCount > 0) {
         ++tls.frameTweenEnts;
         tls.frameTweenBones += tweenedCount;
@@ -1920,14 +1917,46 @@ static const void* InterpGetFrameCore(const void* animPtr, int32_t playMode, flo
     return &bufSlot.frame;
 }
 
+// Time the entire optional hook, including static/position work, not just blended bones.
+struct ScopedAnimWork {
+    ThreadLocalAnimState& tls;
+    int64_t start = NowQpc();
+    ~ScopedAnimWork() { tls.frameHookAccumQpc += std::max<int64_t>(0, NowQpc() - start); }
+};
+thread_local bool g_tlsAnimResumePending = false;
+static bool SkipOptionalAnimWork() {
+    const uint64_t deadline = g_placementGuardUntilMs.load(std::memory_order_relaxed);
+    if (g_skeletalTweenEnabled.load(std::memory_order_relaxed) == 0 ||
+        (deadline != 0 && GetTickCount64() < deadline)) {
+        g_tlsAnimResumePending = true;
+        return true;
+    }
+    return false;
+}
+static void ResetAnimAfterBypass(ThreadLocalAnimState& tls) {
+    if (!g_tlsAnimResumePending) return;
+    // Invalidate once on resume; never use stale cursor/pose samples.
+    for (auto& tr : tls.tracks) tr.valid = 0;
+    for (auto& tr : tls.posTracks) tr.valid = 0;
+    g_tlsAnimResumePending = false;
+}
+static bool AnimWorkBudgetExhausted(const ThreadLocalAnimState& tls) {
+    return static_cast<double>(tls.frameHookAccumQpc) * g_qpcToUs >= 1500.0;
+}
+
 extern "C" const void* FastInterpGetFrameMain(const void* animPtr, int32_t playMode, float time, const void* animRenderCmd) {
     if (!animRenderCmd) {
         return g_origAnimGetFrame ? g_origAnimGetFrame(animPtr, playMode, time) : nullptr;
     }
     auto* cmd = const_cast<uint8_t*>(static_cast<const uint8_t*>(animRenderCmd));
     const void* persistentAnimNode = *reinterpret_cast<const void* const*>(cmd + 8);
+    g_tlsLastParentKey = reinterpret_cast<uintptr_t>(persistentAnimNode);
+    if (SkipOptionalAnimWork()) return g_origAnimGetFrame ? g_origAnimGetFrame(animPtr, playMode, time) : nullptr;
     ThreadLocalAnimState& tls = GetTlsAnimState();
     const int64_t nowQpc = tls.GetFrameQpc();
+    if (AnimWorkBudgetExhausted(tls)) return g_origAnimGetFrame ? g_origAnimGetFrame(animPtr, playMode, time) : nullptr;
+    ScopedAnimWork work{tls};
+    ResetAnimAfterBypass(tls);
     if (persistentAnimNode) {
         const uintptr_t entityKey = reinterpret_cast<uintptr_t>(persistentAnimNode);
         g_tlsLastParentKey = entityKey;
@@ -1956,7 +1985,13 @@ extern "C" const void* FastInterpGetFrameMain(const void* animPtr, int32_t playM
 extern "C" const void* FastInterpGetFrameOverlay(const void* animPtr, int32_t playMode, float time, const void* overlayItem) {
     uintptr_t baseKey = (g_tlsLastParentKey != 0) ? g_tlsLastParentKey : reinterpret_cast<uintptr_t>(overlayItem);
     uintptr_t childKey = (baseKey ^ (reinterpret_cast<uintptr_t>(animPtr) * 0x9E3779B97F4A7C15ULL)) | 1ULL;
-    return InterpGetFrameCore(animPtr, playMode, time, childKey, AnimChannel::Overlay);
+    if (SkipOptionalAnimWork()) return g_origAnimGetFrame ? g_origAnimGetFrame(animPtr, playMode, time) : nullptr;
+    ThreadLocalAnimState& tls = GetTlsAnimState();
+    const int64_t nowQpc = tls.GetFrameQpc();
+    if (AnimWorkBudgetExhausted(tls)) return g_origAnimGetFrame ? g_origAnimGetFrame(animPtr, playMode, time) : nullptr;
+    ScopedAnimWork work{tls};
+    ResetAnimAfterBypass(tls);
+    return InterpGetFrameCore(animPtr, playMode, time, childKey, AnimChannel::Overlay, &tls, nowQpc);
 }
 
 uint8_t* AllocNearExecutable(uint8_t* nearAddr, size_t size) {
@@ -2826,6 +2861,21 @@ int LuaHyperSmoothSetSkeletal(void* L) {
         LogMsg("Lua Bridge -> Skeletal 240fps=%ld", newVal);
     }
     g_luaPushBoolean(L, 1);
+    return 1;
+}
+
+int LuaHyperSmoothSetPlacementGuard(void* L) {
+    if (!g_luaToBoolean || !g_luaPushBoolean) return 0;
+    const bool active = g_luaToBoolean(L, 1) != 0;
+    g_placementGuardUntilMs.store(active ? GetTickCount64() + 500ULL : 0ULL, std::memory_order_relaxed);
+    g_luaPushBoolean(L, 1);
+    return 1;
+}
+
+int LuaHyperSmoothGetPlacementGuard(void* L) {
+    if (!g_luaPushBoolean) return 0;
+    const uint64_t deadline = g_placementGuardUntilMs.load(std::memory_order_relaxed);
+    g_luaPushBoolean(L, deadline != 0 && GetTickCount64() < deadline ? 1 : 0);
     return 1;
 }
 
@@ -4170,7 +4220,7 @@ int LuaHyperSmoothGetSimTickRate(void* L) {
 
 int LuaHyperSmoothVersion(void* L) {
     if (!g_luaPushString) return 0;
-    g_luaPushString(L, "DST-HyperSmooth/2.5.0");
+    g_luaPushString(L, "DST-HyperSmooth/2.5.1-qa");
     return 1;
 }
 
@@ -4182,6 +4232,8 @@ void RegisterHyperSmoothLuaApi(void* L) {
     };
     reg("HyperSmooth_SetFps", &LuaHyperSmoothSetFps);
     reg("HyperSmooth_SetSkeletal", &LuaHyperSmoothSetSkeletal);
+    reg("HyperSmooth_SetPlacementGuard", &LuaHyperSmoothSetPlacementGuard);
+    reg("HyperSmooth_GetPlacementGuard", &LuaHyperSmoothGetPlacementGuard);
     reg("HyperSmooth_SetWorldInterp", &LuaHyperSmoothSetWorldInterp);
     reg("HyperSmooth_GetStatus", &LuaHyperSmoothGetStatus);
     reg("HyperSmooth_GetFrameStats", &LuaHyperSmoothGetFrameStats);
