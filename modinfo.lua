@@ -1,4 +1,4 @@
-name = "Desbloquear QPS"
+name = "Desbloquear QPS 1.0.7 (QA)"
 description = [[
 Desbloquear QPS — FPS livre e carregamento rápido.
 Interpolação, câmera e menus fluidos; otimizações de desempenho.
@@ -6,7 +6,7 @@ Para liberar FPS acima de 60, instale a DLL incluída em bin64.
 Mod de cliente, sem exigir o HyperSmooth antigo ou instalação no servidor.
 ]]
 author = "café"
-version = "1.0.6"
+version = "1.0.7"
 
 api_version = 10
 dst_compatible = true

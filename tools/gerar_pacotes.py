@@ -41,6 +41,9 @@ def collect(files:list[str],dirs:list[str])->list[Path]:
         for p in sorted(d.rglob("*")):
             if not p.is_file():
                 continue
+            # QA fixtures, runners and internal logs are never distributed.
+            if p.relative_to(ROOT).parts[:2] == ("tools", "qa"):
+                continue
             if any(part in {".build","third_party","__pycache__"} for part in p.relative_to(ROOT).parts):
                 continue
             if p.suffix.lower() in (".pyc",".o",".obj",".log",".tmp"):

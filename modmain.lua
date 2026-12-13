@@ -1792,10 +1792,37 @@ AddClassPostConstruct("screens/playerhud", function(self)
     local last_real_fps = 0
     local last_ms = 0
     local old_OnUpdate = self.OnUpdate
-
+    -- Independent, expiring native lease. Do not change the user's interpolation/FPS settings.
+    -- Detect only the local player's real placement previews, never scan world entities or GP markers.
+    local set_guard = rawget(GLOBAL, "HyperSmooth_SetPlacementGuard")
+    local guard_active, guard_refresh = false, 0
+    local set_world_hud = rawget(GLOBAL, "HyperSmooth_SetWorldHudActive")
+    local hud_lease_accum = 1
+    local function ValidPreview(ent)
+        return ent ~= nil and ent:IsValid()
+    end
     self.OnUpdate = function(hud, dt)
         if old_OnUpdate then
             old_OnUpdate(hud, dt)
+        end
+        if type(set_world_hud) == "function" then
+            if dt and dt > 0 then hud_lease_accum = hud_lease_accum + dt end
+            if hud_lease_accum >= 0.25 then
+                local ok, accepted = pcall(set_world_hud, GLOBAL.ThePlayer ~= nil and GLOBAL.TheWorld ~= nil)
+                if ok and accepted then hud_lease_accum = 0 end
+            end
+        end
+        if type(set_guard) == "function" then
+            local player = GLOBAL.ThePlayer
+            local pc = player and player.components and player.components.playercontroller
+            local active = pc ~= nil and (ValidPreview(pc.placer) or ValidPreview(pc.deployplacer) or ValidPreview(pc.terraformer)) or false
+            if dt and dt > 0 then guard_refresh = guard_refresh + dt end
+            if active ~= guard_active or (active and guard_refresh >= 0.10) then
+                local ok, accepted = pcall(set_guard, active)
+                if ok and accepted then
+                    guard_active, guard_refresh = active, 0
+                end
+            end
         end
         if dt and dt > 0 and dt < 1.0 then
             hd2d_accum = hd2d_accum + dt
@@ -2308,3 +2335,88 @@ if GetModConfigData("terrain_vanilla_helpers") == true then
     end)
 end
 -- QPS_VANILLA_TERRAIN_END
+
+
+-- QPS_GP_PASSIVE_R3_BEGIN
+-- Bound only GP 3.2.0's passive marker refresh work. The active placer,
+-- OnUpdate, snapping, deploy tests, network actions and ranges stay upstream.
+-- GP computes a budget from FRAMES (1/30), but calls it on wall updates.
+-- High render FPS must not multiply this optional work without bound.
+do
+    local dbg = rawget(GLOBAL, "debug")
+    local oslib = rawget(GLOBAL, "os")
+    local clock = oslib and oslib.clock
+    -- Engine real time for scheduling; GP clock for the cost within a call.
+    local pace_clock = rawget(GLOBAL, "GetTimeRealSeconds") or clock
+    local next_refresh, last_clock, owner = 0, nil, nil
+    local reported = false
+    local function GP(fn)
+        if type(fn) ~= "function" or not dbg or type(dbg.getinfo) ~= "function" then return false end
+        local ok, info = pcall(dbg.getinfo, fn, "S")
+        local src = ok and info and info.source
+        if type(src) ~= "string" then return false end
+        src = src:gsub("\\", "/")
+        return src:find("workshop-351325790/modmain.lua", 1, true) ~= nil
+            or src:find("/322330/351325790/modmain.lua", 1, true) ~= nil
+    end
+    local function Install(c)
+        if type(clock) ~= "function" or c._qps_gp_passive_r3 then return end
+        local cls = GLOBAL.require("components/placer")
+        local refresh, point, update = c.RefreshBuildGrid, c.RefreshGridPoint, cls.OnUpdate
+        if not GP(update) or not GP(refresh) or not GP(point)
+            or refresh ~= cls.RefreshBuildGrid or point ~= cls.RefreshGridPoint then return end
+        local idx = rawget(GLOBAL, "KnownModIndex")
+        if not idx or type(idx.GetModInfo) ~= "function" then return end
+        local ok, info = pcall(idx.GetModInfo, idx, "workshop-351325790")
+        if not ok or type(info) ~= "table" or info.version ~= "3.2.0" then return end
+        c._qps_gp_passive_r3 = true
+        c.RefreshBuildGrid = function(self, remaining, ...)
+            local current = cls.RefreshBuildGrid
+            if current ~= refresh then
+                if type(current) == "function" then return current(self, remaining, ...) end
+                return refresh(self, remaining, ...)
+            end
+            local player, world = rawget(GLOBAL, "ThePlayer"), rawget(GLOBAL, "TheWorld")
+            -- Avoid the separate experimental tile pooling implementation.
+            if not player or not world or self.builder ~= player or self.snap_to_tile
+                or self.RefreshGridPoint ~= point or cls.RefreshGridPoint ~= point
+                or cls.OnUpdate ~= update or type(self.refresh_queue) ~= "table"
+                or type(self.build_grid) ~= "table" or type(self.build_grid_positions) ~= "table"
+                or (remaining ~= nil and remaining ~= false and type(remaining) ~= "number") then
+                return refresh(self, remaining, ...)
+            end
+            if type(remaining) == "number" and remaining <= 0 then return end
+            if #self.refresh_queue == 0 then return end
+            local now = pace_clock()
+            if type(now) ~= "number" or now ~= now or now == math.huge or now == -math.huge then return refresh(self, remaining, ...) end
+            if owner ~= world or (last_clock and now < last_clock) then
+                owner, next_refresh = world, 0
+            end
+            last_clock = now
+            if now + 1e-9 < next_refresh then return end
+            -- Shared budget: recreating a placer cannot reset the rate limiter.
+            -- At most 60 slices/sec, 1.5ms target/slice, 32 points/slice.
+            -- An individual upstream test cannot be preempted safely.
+            next_refresh = now + 1/60
+            local allowance = type(remaining) == "number" and math.min(remaining, 0.0015) or 0.0015
+            local deadline = clock() + allowance
+            for i = 1, math.min(32, #self.refresh_queue) do
+                if i > 1 and clock() >= deadline then break end
+                local queue = self.refresh_queue
+                if type(queue) ~= "table" or #queue == 0 then break end
+                local entry = queue[#queue]
+                if type(entry) ~= "table" or type(entry[1]) ~= "number" or type(entry[2]) ~= "number" then
+                    return refresh(self, remaining, ...)
+                end
+                table.remove(queue)
+                point(self, entry[1], entry[2])
+            end
+            if not reported then
+                reported = true
+                GLOBAL.print("[QPS R3] GP 3.2.0: passive refresh budget active; cursor and FPS unchanged")
+            end
+        end
+    end
+    AddComponentPostInit("placer", Install)
+end
+-- QPS_GP_PASSIVE_R3_END
