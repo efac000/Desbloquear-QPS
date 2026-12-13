@@ -1,4 +1,4 @@
-name = "Desbloquear QPS"
+name = "Desbloquear QPS 1.0.7 (QA)"
 description = [[
 Desbloquear QPS — FPS livre e carregamento rápido.
 Interpolação, câmera e menus fluidos; otimizações de desempenho.
