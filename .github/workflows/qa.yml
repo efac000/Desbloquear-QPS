@@ -28,6 +28,11 @@ jobs:
         run: /usr/bin/python3 tools/test_qps_motion_input.py --lua lua5.1
       - name: Contratos instalacao IAT e fallback parcial
         run: /usr/bin/python3 tools/test_qps_iat.py
+      - name: Regressões 1.0.7
+        run: |
+          /usr/bin/python3 tools/qa/test_qps_107.py
+          lua5.1 tools/qa/test_qps_107_helper_env.lua
+          /usr/bin/python3 tools/test_native_terrain_stress.py
       - name: Conferir pacotes distribuídos
         run: /usr/bin/python3 tools/gerar_pacotes.py --verificar
 
@@ -46,6 +51,7 @@ jobs:
           if (@($errors).Count -ne 0) { throw ($errors | Out-String) }
           $jogo=Join-Path $env:RUNNER_TEMP "DST-QPS-Test"
           New-Item -ItemType Directory -Force -Path (Join-Path $jogo "mods"),(Join-Path $jogo "bin64") | Out-Null
+          New-Item -ItemType File -Path (Join-Path $jogo "bin64/dontstarve_steam_x64.exe") | Out-Null
           & powershell -NoProfile -ExecutionPolicy Bypass -File "tools/instalar_local.ps1" -PastaJogo $jogo -SomenteDLL
           if ($LASTEXITCODE -ne 0) { throw "Simulação falhou" }
           if (Test-Path (Join-Path $jogo "bin64/dinput8.dll")) { throw "A simulação escreveu a DLL" }
@@ -68,6 +74,7 @@ jobs:
           if (!(Test-Path -LiteralPath $instalador)) { throw "O ZIP da DLL não tem instalador" }
           $jogoDll = Join-Path $env:RUNNER_TEMP "DST-QPS-DLL-Only"
           New-Item -ItemType Directory -Force -Path (Join-Path $jogoDll "mods"),(Join-Path $jogoDll "bin64") | Out-Null
+          New-Item -ItemType File -Path (Join-Path $jogoDll "bin64/dontstarve_steam_x64.exe") | Out-Null
           & powershell -NoProfile -ExecutionPolicy Bypass -File $instalador -PastaJogo $jogoDll -SomenteDLL -Aplicar
           if ($LASTEXITCODE -ne 0) { throw "Instalação do ZIP independente falhou" }
           if (Test-Path -LiteralPath (Join-Path $jogoDll "mods/desbloquear-qps")) { throw "ZIP de DLL duplicou o mod" }
@@ -84,6 +91,7 @@ jobs:
           if (@($astErrors).Count -ne 0) { throw ($astErrors | Out-String) }
           $jogoAuto = Join-Path $env:RUNNER_TEMP "DST-QPS-AUTO"
           New-Item -ItemType Directory -Force -Path (Join-Path $jogoAuto "mods"),(Join-Path $jogoAuto "bin64") | Out-Null
+          New-Item -ItemType File -Path (Join-Path $jogoAuto "bin64/dontstarve_steam_x64.exe") | Out-Null
           & powershell -NoProfile -ExecutionPolicy Bypass -STA -File $novoWrapper -PastaJogo $jogoAuto -Simular
           if ($LASTEXITCODE -ne 0) { throw "Simulação automática falhou" }
           if (Test-Path -LiteralPath (Join-Path $jogoAuto "bin64/dinput8.dll")) { throw "Simulação alterou a pasta" }
@@ -102,3 +110,6 @@ jobs:
           if ($LASTEXITCODE -eq 0 -or [IO.File]::ReadAllText($foreign) -ne 'foreign fixture') { throw 'DLL desconhecida nao foi protegida' }
           Write-Host 'PASS: repeticao com DLL atual e recusa de DLL desconhecida'
           exit 0
+      - name: Atualização e reversão no Windows
+        shell: powershell
+        run: python tools/qa/installer_matrix.py

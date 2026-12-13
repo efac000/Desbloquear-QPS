@@ -1,11 +1,11 @@
-"""Repeat native profile transactions on COPIES of installed DLL/INI."""
+"""Repeat native profile transactions on COPIES of candidate DLL/INI."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from contextlib import redirect_stdout
 import io, shutil
-from qa_native_terrain import DEFAULT, KNOWN, apply, restore, paths, sha
+from qa_native_terrain import KNOWN, apply, restore, paths, sha
 def main():
-    origdll,_,origini,_=paths(DEFAULT)
+    origdll,_,origini,_=paths(Path(__file__).resolve().parents[1])
     before=sha(origini)
     assert sha(origdll)==KNOWN
     with TemporaryDirectory(prefix="qps-native-stress-") as td:

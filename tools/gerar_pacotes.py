@@ -6,7 +6,7 @@ Uso:
   python tools/gerar_pacotes.py --verificar
 
 O pacote Workshop contém só o mod e seus recursos; a DLL permanece
-exclusivamente no pacote completo. Não envia nada automaticamente à Steam.
+no pacote completo e no complemento. Não envia nada automaticamente à Steam.
 """
 from __future__ import annotations
 import argparse
@@ -83,6 +83,7 @@ def verify(name:str,expected:dict[str,bytes])->None:
     f=OUT/name
     with zipfile.ZipFile(f) as z:
         assert z.testzip() is None, "Arquivo ZIP corrompido: "+str(f)
+        assert len(z.namelist()) == len(expected), "Entradas duplicadas"
         assert set(z.namelist())==set(expected), "Lista de arquivos inesperada em "+name
         for n,data in expected.items():
             assert z.read(n)==data, "Conteúdo divergente no ZIP: "+n
@@ -110,10 +111,24 @@ def main()->None:
     assert not any("/native_plugin/" in s or s.endswith(".ps1") for s in workshop)
     OUT.mkdir(parents=True,exist_ok=True)
     names=[
-      ("Desbloquear-QPS-v1.0.6-Completo.zip",full),
-      ("Desbloquear-QPS-v1.0.6-Workshop.zip",workshop),
+      ("Desbloquear-QPS-v1.0.7-Completo.zip",full),
+      ("Desbloquear-QPS-v1.0.7-Workshop.zip",workshop),
       ("Desbloquear-QPS-DLL-Windows-x64.zip",complemento),
     ]
+    # Update the download card before assembling the full archive.
+    if not opts.verificar:
+        import re
+        package = make(*names[-1])
+        site = ROOT/"docs"/"index.html"
+        html = site.read_text(encoding="utf-8")
+        card = f"{package.stat().st_size:,}".replace(",",".")+" bytes"
+        digest = hashlib.sha256(package.read_bytes()).hexdigest()
+        html, count = re.subn(r'(?<=Pacote candidato v1\.0\.7: )[\d.]+ bytes', card, html)
+        assert count == 1
+        html, count = re.subn(r'(?<=overflow-wrap:anywhere">)[a-f0-9]{64}',digest,html)
+        assert count == 1
+        site.write_bytes(html.encode("utf-8"))
+        names[0] = (names[0][0], entries(collect(ALL_ROOT_FILES,ALL_DIRS)))
     if not opts.verificar:
         for n,data in names:
             make(n,data)

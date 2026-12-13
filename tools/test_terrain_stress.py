@@ -69,7 +69,7 @@ def main():
         tmp=pathlib.Path(td)
         run(lua,"test_terrain.lua",GP_EXTRA,[],tmp)
         run(lua,"test_vanilla_terrain.lua",VANILLA_EXTRA,[],tmp)
-        zpath=GAME/"data"/"databundles"/"scripts.zip"
+        zpath=pathlib.Path(sys.argv[2]) if len(sys.argv)>2 else GAME/"data"/"databundles"/"scripts.zip"
         with zipfile.ZipFile(zpath) as z:
             raw=z.read("scripts/components/placer.lua")
         print("INSTALLED_PLACER_SHA256",hashlib.sha256(raw).hexdigest(),flush=True)
