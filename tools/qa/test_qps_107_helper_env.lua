@@ -18,7 +18,7 @@ local function scenario(opts)
     local inv={itemslots={}}
     local item={prefab="minisign_item"}
     local buffered=false
-    local health={invincible=false}
+    local health={invincible=opts.before==true}
     health.SetInvincible=function(_,v)health.invincible=v end
     inv.GetActiveItem=function()return nil end
     inv.GiveItem=function(_,v)inv.itemslots[1]=v end
@@ -59,4 +59,9 @@ s.advance(2);assert(s.has("SERVER_PREP") and s.health.invincible and s.inv.items
 s.advance(100);assert(not s.health.invincible and s.has("SERVER_PROTECTION_RESTORED true"))
 local t=scenario({server=true,loading=true});t.advance(31);assert(t.has("scope/readiness timeout") and not t.has("SERVER_PREP"))
 local u=scenario({});u.advance(5);assert(u.has("CLIENT_BLOCKED") and not u.has("RUN_BEGIN"))
+local saved=scenario({server=true,before=true});saved.advance(100)
+assert(saved.has("SERVER_PREP") and saved.health.invincible)
+local changed=scenario({server=true});changed.advance(2)
+changed.p._despawning=true;changed.advance(100)
+assert(changed.has("SERVER_PROTECTION_RESTORED true") and not changed.health.invincible)
 print("PASS QA_MOD_ENV_SCOPE_8_READINESS_2_TIMEOUT_PROTECTION_CLIENT_API")

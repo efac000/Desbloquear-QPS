@@ -138,6 +138,8 @@ pc.deployplacer=bad; self:OnUpdate(0.01); eq(calls[3],false)
 pc.terraformer=good; self:OnUpdate(0.01); eq(calls[4],true)
 GLOBAL.ThePlayer=nil; self:OnUpdate(0.01); eq(calls[5],false)
 eq(prior,12)
+GLOBAL.ThePlayer={components={playercontroller={placer={},deployplacer={IsValid=function() error("retired") end}}}}
+self:OnUpdate(0.01); eq(prior,13); eq(#calls,5)
 GLOBAL.HyperSmooth_SetPlacementGuard=nil
 make(); self:OnUpdate(0.01); eq(#calls,5)
 print("PASS LUA_ENTER_REFRESH_SWITCH_EXIT_INVALID_WORLD_OLD_DLL_CALLBACK")

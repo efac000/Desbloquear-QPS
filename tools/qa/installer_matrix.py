@@ -65,4 +65,3 @@ with tempfile.TemporaryDirectory(prefix="QPS QA ") as temp:
     run(b'INSTALADO COM SUCESSO')
     assert dll.read_bytes()==current and ini.read_bytes()==(ROOT/'bin64/dst_fps.ini').read_bytes()
     print('PASS 1.0.6 -> R5, custom INI, repeat, rollback, corrupt DLL/INI, locked DLL, clean')
-

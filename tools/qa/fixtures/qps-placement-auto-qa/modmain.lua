@@ -18,7 +18,11 @@ local function allowed(p)
     return scope() and p and p:IsValid() and p.userid == actor and not p._despawning
         and not p:HasTag("playerghost") and not p:HasTag("corpse")
 end
-local function valid(e) return e ~= nil and e:IsValid() end
+local function valid(e)
+    if not e or type(e.IsValid)~="function" then return false end
+    local ok,alive=pcall(e.IsValid,e)
+    return ok and alive==true
+end
 local function ready(p)
     if not allowed(p) or p.loadingprotection or p:HasTag("spawnprotection") then return false end
     if G.TheWorld.ismastersim then
@@ -41,8 +45,8 @@ local function execute(p)
             if health.invincible ~= true then log("SERVER_BLOCKED", "protection"); health:SetInvincible(before); return end
             -- Bounded restore independent of client completion. Do not delete player items.
             p:DoTaskInTime(90, function()
-                if allowed(p) and p.components.health == health then
-                    health:SetInvincible(before)
+                if valid(p) and p.components and p.components.health == health then
+                    if not before and health.invincible then health:SetInvincible(false) end
                     log("SERVER_PROTECTION_RESTORED", tostring(health.invincible == before))
                 end
             end)
@@ -63,9 +67,10 @@ local function execute(p)
             or not G.HyperSmooth_Version or G.HyperSmooth_Version() ~= "DST-HyperSmooth/2.5.2-qa" then
             log("CLIENT_BLOCKED", "candidate API/actor"); return
         end
+        if not G.KnownModIndex or type(G.KnownModIndex.GetModInfo)~="function" then log("CLIENT_BLOCKED","mod index"); return end
         local info = G.KnownModIndex:GetModInfo("qps-107-qa-issue87")
         if not info or info.version ~= "1.0.7" then log("CLIENT_BLOCKED","candidate alias/version"); return end
-        log("RUN_BEGIN","candidate=1.0.7 native=2.5.2-qa forest-only")
+        log("RUN_BEGIN","candidate=1.0.7-R5 native=2.5.2-qa forest-only")
         local fps0, skel0 = status()
         local owned_build, owned_active, changed_skel = false, false, false
         local function cleanup()
@@ -147,7 +152,7 @@ local function execute(p)
             end,50)
         end
         later(5, function()
-            if not check("IDLE", no_preview() and not get() and inv:GetActiveItem()==nil and fps0==0) then return end
+            if not check("IDLE", no_preview() and not get() and inv:GetActiveItem()==nil and type(fps0)=="number") then return end
             measure("IDLE")
             local slot
             for k,item in G.pairs(inv:GetItems()) do
