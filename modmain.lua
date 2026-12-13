@@ -1796,12 +1796,21 @@ AddClassPostConstruct("screens/playerhud", function(self)
     -- Detect only the local player's real placement previews, never scan world entities or GP markers.
     local set_guard = rawget(GLOBAL, "HyperSmooth_SetPlacementGuard")
     local guard_active, guard_refresh = false, 0
+    local set_world_hud = rawget(GLOBAL, "HyperSmooth_SetWorldHudActive")
+    local hud_lease_accum = 1
     local function ValidPreview(ent)
         return ent ~= nil and ent:IsValid()
     end
     self.OnUpdate = function(hud, dt)
         if old_OnUpdate then
             old_OnUpdate(hud, dt)
+        end
+        if type(set_world_hud) == "function" then
+            if dt and dt > 0 then hud_lease_accum = hud_lease_accum + dt end
+            if hud_lease_accum >= 0.25 then
+                local ok, accepted = pcall(set_world_hud, GLOBAL.ThePlayer ~= nil and GLOBAL.TheWorld ~= nil)
+                if ok and accepted then hud_lease_accum = 0 end
+            end
         end
         if type(set_guard) == "function" then
             local player = GLOBAL.ThePlayer
