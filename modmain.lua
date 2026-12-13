@@ -2388,7 +2388,7 @@ do
                 owner, next_refresh = world, 0
             end
             last_clock = now
-            if now < next_refresh then return end
+            if now + 1e-9 < next_refresh then return end
             -- Shared budget: recreating a placer cannot reset the rate limiter.
             -- At most 60 slices/sec, 1.5ms target/slice, 32 points/slice.
             -- An individual upstream test cannot be preempted safely.
