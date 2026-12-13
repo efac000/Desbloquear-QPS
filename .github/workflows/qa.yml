@@ -127,6 +127,14 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $archive=Join-Path $env:RUNNER_TEMP "mingw.7z"
+          $dest=Join-Path $env:RUNNER_TEMP "qps-toolchain"
+          Invoke-WebRequest -Uri "https://github.com/niXman/mingw-builds-binaries/releases/download/16.2.0-rt_v14-rev1/x86_64-16.2.0-release-posix-seh-ucrt-rt_v14-rev1.7z" -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne "26788998d615856a915e1eeacb0854fce87bc608fa9a0c16f96bcbfdcf3415c0") { throw "SHA256 MinGW divergente" }
+          7z x $archive "-o$dest" -y | Out-Null
+          if ($LASTEXITCODE) { throw "Falha na extracao do compilador" }
+          $env:Path="$dest\mingw64\bin;$env:Path"
+          if ((g++ -dumpfullversion) -ne '16.2.0') { throw "Compilador divergente" }
           g++ --version
           ./tools/build_native.ps1
           g++ -std=c++20 -O2 "-Ithird_party/mimalloc-2.1.7/include" tools/test_qps_mimalloc.cpp .build/mimalloc_static.o -o .build/alloc.exe -lpsapi -lbcrypt -ladvapi32
@@ -136,4 +144,4 @@ jobs:
           $dist=(Get-FileHash bin64/dinput8.dll).Hash
           $built=(Get-FileHash .build/dinput8-built.dll).Hash
           Write-Host "Distribuida=$dist atual=$built"
-          if ($dist -ne $built) { Write-Warning "Build em outro toolchain nao comprova equivalencia binaria. Nao distribuir esta compilacao." }
+          if ($dist -ne $built) { throw "A DLL recompilada difere da candidata arquivada" }
