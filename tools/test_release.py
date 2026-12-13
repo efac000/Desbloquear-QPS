@@ -149,11 +149,13 @@ print("PASS: textos da edição PT-BR / sandbox do modinfo / guias de instalaç�
 # Página estática de download (publicação via GitHub Pages em main/docs).
 site=(ROOT/"docs"/"index.html").read_text(encoding="utf-8")
 assert '<html lang="pt-BR">' in site
-assert "Versão atual: v1.0.6" in site
+assert "DLL estável disponível: v1.0.6" in site
+assert "Workshop 1.0.7 — complemento DLL em validação" in site
+assert "Não substitua uma DLL mais recente pelo pacote 1.0.6." in site
 assert "Desbloquear-QPS-DLL-Windows-x64.zip" in site
 assert "releases/download/v1.0.6/dinput8.dll" in site
 assert "releases/download/v1.0.6/dst_fps.ini" in site
-assert "Instale em 3 passos" in site
+assert "Instale o pacote estável em 3 passos" in site
 assert "ATENÇÃO: A DLL É NECESSÁRIA" in site
 assert "border:2px solid #f16d72" in site
 assert "notice-title" in site and "notice-emphasis" in site
