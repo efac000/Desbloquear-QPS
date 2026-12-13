@@ -1,26 +1,53 @@
 -- Never ship in Workshop/release. Authorized disposable host only.
 local G = GLOBAL
-local session, actor = GetModConfigData("session"), GetModConfigData("actor")
+local type, tostring, pcall = G.type, G.tostring, G.pcall
+local session, actor, title = GetModConfigData("session"), GetModConfigData("actor"), GetModConfigData("title")
 local armed = GetModConfigData("armed") == true
 local function log(id, detail)
     G.print("[QPS_AUTO_QA_107] "..id.." "..(detail or ""))
 end
+local function scope()
+    return armed and type(session) == "string" and #session == 16 and session:match("^%x+$") ~= nil
+        and type(actor) == "string" and actor ~= "UNSET" and actor ~= ""
+        and type(title) == "string" and title:sub(1,8) == "DSTQA - "
+        and G.TheNet and G.TheWorld and not G.TheWorld:HasTag("cave")
+        and G.TheNet:GetServerIsClientHosted() and G.TheNet:GetServerName() == title
+        and G.TheNet:GetSessionIdentifier() == session
+end
 local function allowed(p)
-    return armed and type(session) == "string" and session ~= "UNSET"
-        and type(actor) == "string" and actor ~= "UNSET"
-        and G.TheNet and G.TheNet:GetSessionIdentifier() == session
-        and p and p:IsValid() and p.userid == actor
+    return scope() and p and p:IsValid() and p.userid == actor and not p._despawning
+        and not p:HasTag("playerghost") and not p:HasTag("corpse")
 end
 local function valid(e) return e ~= nil and e:IsValid() end
-AddPlayerPostInit(function(p)
-    p:DoTaskInTime(2, function()
-        if not allowed(p) then log("REFUSED", "identity/opt-in"); return end
+local function ready(p)
+    if not allowed(p) or p.loadingprotection or p:HasTag("spawnprotection") then return false end
+    if G.TheWorld.ismastersim then
+        return p.components and p.components.health and p.components.inventory and p.components.builder
+            and G.AllPlayers and #G.AllPlayers == 1 and G.AllPlayers[1] == p
+    end
+    return p == G.ThePlayer and p.components and p.components.playercontroller
+        and p.replica and p.replica.inventory and p.replica.builder
+end
+local function execute(p)
         if G.TheWorld.ismastersim then
-            local inv, b = p.components.inventory, p.components.builder
-            if not inv or not b or not G.AllRecipes.homesign then log("SERVER_BLOCKED", "components"); return end
+            local inv, b, health = p.components.inventory, p.components.builder, p.components.health
+            if not G.AllRecipes.homesign then log("SERVER_BLOCKED", "recipe"); return end
             if inv:GetActiveItem() or b:IsBuildBuffered("homesign") then log("SERVER_BLOCKED", "unexpected existing preview"); return end
+            for _,item in G.pairs(inv.itemslots) do
+                if item.prefab == "minisign_item" then log("SERVER_BLOCKED", "preexisting sign"); return end
+            end
+            local before = health.invincible == true
+            health:SetInvincible(true)
+            if health.invincible ~= true then log("SERVER_BLOCKED", "protection"); health:SetInvincible(before); return end
+            -- Bounded restore independent of client completion. Do not delete player items.
+            p:DoTaskInTime(90, function()
+                if allowed(p) and p.components.health == health then
+                    health:SetInvincible(before)
+                    log("SERVER_PROTECTION_RESTORED", tostring(health.invincible == before))
+                end
+            end)
             local sign = G.SpawnPrefab("minisign_item")
-            if not sign then log("SERVER_FAIL", "minisign spawn"); return end
+            if not sign then log("SERVER_FAIL", "minisign spawn"); health:SetInvincible(before); return end
             inv:GiveItem(sign)
             b:SetBuildBuffered("homesign", true)
             log("SERVER_PREP", "minisign + homesign buffered; authorized disposable world only")
@@ -38,6 +65,7 @@ AddPlayerPostInit(function(p)
         end
         local info = G.KnownModIndex:GetModInfo("qps-107-qa-issue87")
         if not info or info.version ~= "1.0.7" then log("CLIENT_BLOCKED","candidate alias/version"); return end
+        log("RUN_BEGIN","candidate=1.0.7 native=2.5.1-qa forest-only")
         local fps0, skel0 = status()
         local owned_build, owned_active, changed_skel = false, false, false
         local function cleanup()
@@ -53,7 +81,7 @@ AddPlayerPostInit(function(p)
         end
         local function check(id, ok, detail)
             log(ok and ("PASS "..id) or ("FAIL "..id), detail)
-            if not ok then cleanup() end
+            if not ok then cleanup(); log("RUN_END","FAIL "..id) end
             return ok
         end
         local function measure(id)
@@ -86,7 +114,7 @@ AddPlayerPostInit(function(p)
             later(0.9, function()
                 if not check("LEASE_EXPIRE", not get() and status_same(skel0)) then return end
                 cleanup()
-                log("SUITE_DONE", "functional cases only; performance acceptance requires A/B comparison")
+                log("RUN_END", "PASS functional cases only; performance acceptance requires A/B comparison")
             end)
         end
         local function recipe_case()
@@ -141,5 +169,23 @@ AddPlayerPostInit(function(p)
                 end)
             end,50)
         end)
-    end)
+end
+AddPlayerPostInit(function(p)
+    if not armed then return end
+    local attempts, stable = 0, 0
+    local function observe()
+        if not valid(p) then log("REFUSED","actor removed"); return end
+        attempts = attempts + 1
+        local ok, is_ready = pcall(ready,p)
+        stable = ok and is_ready and stable + 1 or 0
+        if stable >= 2 then
+            local success, err = pcall(execute,p)
+            if not success then log("FAIL EXCEPTION",tostring(err)) end
+        elseif attempts >= 60 then
+            log("REFUSED","scope/readiness timeout")
+        else
+            p:DoTaskInTime(0.5, observe)
+        end
+    end
+    p:DoTaskInTime(0.5, observe)
 end)
