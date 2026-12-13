@@ -61,13 +61,20 @@ int tobool(void*,int){return input;}
 void pushbool(void*,int v){result=v;}
 auto g_luaToBoolean=&tobool;
 auto g_luaPushBoolean=&pushbool;
-''' + "\n".join(func(cpp, x) for x in [
+''' + func(cpp, "struct AnimPressureState") + ";\n" + "\n".join(func(cpp, x) for x in [
         "static bool SkipOptionalAnimWork()", "static void ResetAnimAfterBypass(",
         "static bool AnimWorkBudgetExhausted(", "int LuaHyperSmoothSetPlacementGuard(",
         "int LuaHyperSmoothGetPlacementGuard("]) + "\n" + re.search(
         r"constexpr uint32_t kMaxAnimElements = \d+;", cpp).group() + "\n" + r'''
 int main(){
     ThreadLocalAnimState t;
+    AnimPressureState ps;
+    assert(!ps.Update(55000,0,true)); assert(ps.Update(55000,0,true));
+    for(int i=0;i<11;++i) assert(ps.Update(12000,0,true));
+    assert(!ps.Update(12000,0,true));
+    for(int i=0;i<20;++i) assert(!ps.Update(34000,30,true));
+    assert(!ps.Update(150000,0,true)); assert(ps.Update(150000,0,true));
+    assert(!ps.Update(150000,0,false));
     assert(!SkipOptionalAnimWork());
     g_pressureGuardActive=1; assert(SkipOptionalAnimWork());
     g_pressureGuardEnabled=0; assert(!SkipOptionalAnimWork());
