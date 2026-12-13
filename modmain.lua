@@ -1792,10 +1792,28 @@ AddClassPostConstruct("screens/playerhud", function(self)
     local last_real_fps = 0
     local last_ms = 0
     local old_OnUpdate = self.OnUpdate
-
+    -- Independent, expiring native lease. Do not change the user's interpolation/FPS settings.
+    -- Detect only the local player's real placement previews, never scan world entities or GP markers.
+    local set_guard = rawget(GLOBAL, "HyperSmooth_SetPlacementGuard")
+    local guard_active, guard_refresh = false, 0
+    local function ValidPreview(ent)
+        return ent ~= nil and ent:IsValid()
+    end
     self.OnUpdate = function(hud, dt)
         if old_OnUpdate then
             old_OnUpdate(hud, dt)
+        end
+        if type(set_guard) == "function" then
+            local player = GLOBAL.ThePlayer
+            local pc = player and player.components and player.components.playercontroller
+            local active = pc ~= nil and (ValidPreview(pc.placer) or ValidPreview(pc.deployplacer) or ValidPreview(pc.terraformer)) or false
+            if dt and dt > 0 then guard_refresh = guard_refresh + dt end
+            if active ~= guard_active or (active and guard_refresh >= 0.10) then
+                local ok, accepted = pcall(set_guard, active)
+                if ok and accepted then
+                    guard_active, guard_refresh = active, 0
+                end
+            end
         end
         if dt and dt > 0 and dt < 1.0 then
             hd2d_accum = hd2d_accum + dt
