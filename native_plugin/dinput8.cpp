@@ -248,6 +248,11 @@ std::atomic<LONG> g_currentFps{-1};
 std::atomic<LONG> g_skeletalTweenEnabled{1};
 // Short client-HUD lease: no permanent preference change, expires on disconnect/pause.
 std::atomic<uint64_t> g_placementGuardUntilMs{0};
+// Independent optional-render pressure guard; never writes FPS, clock or gameplay state.
+std::atomic<LONG> g_pressureGuardEnabled{1};
+std::atomic<LONG> g_pressureGuardActive{0};
+std::atomic<uint64_t> g_worldHudUntilMs{0};
+std::atomic<uint32_t> g_pressureTransitions{0};
 std::atomic<LONG> g_worldPosInterpEnabled{1};
 std::atomic<LONG> g_luaBridgeActive{0};
 std::atomic<int64_t> g_frameStartQpc{0};
@@ -1919,9 +1924,32 @@ struct ScopedAnimWork {
     ~ScopedAnimWork() { tls.frameHookAccumQpc += std::max<int64_t>(0, NowQpc() - start); }
 };
 thread_local bool g_tlsAnimResumePending = false;
+// Pure hysteresis policy: severe stalls enter quickly, recovery needs sustained headroom.
+struct AnimPressureState {
+    unsigned slow = 0, fast = 0;
+    bool active = false;
+    bool Update(double frameUs, int fps, bool enabled) {
+        if (!enabled || !(frameUs >= 100.0 && frameUs <= 1000000.0)) {
+            slow = fast = 0; active = false; return active;
+        }
+        // Do not interpret deliberately capped FPS as overload.
+        const double nominal = fps > 0 ? 1000000.0 / fps : 0.0;
+        const double enter = std::max(33000.0, nominal * 1.75);
+        const double leave = std::max(20000.0, nominal * 1.20);
+        if (!active) {
+            slow = frameUs >= enter ? slow + 1 : 0;
+            if (slow >= 2) { active = true; slow = fast = 0; }
+        } else {
+            fast = frameUs <= leave ? fast + 1 : 0;
+            if (fast >= 12) { active = false; slow = fast = 0; }
+        }
+        return active;
+    }
+};
 static bool SkipOptionalAnimWork() {
     const uint64_t deadline = g_placementGuardUntilMs.load(std::memory_order_relaxed);
     if (g_skeletalTweenEnabled.load(std::memory_order_relaxed) == 0 ||
+        (g_pressureGuardEnabled.load(std::memory_order_relaxed) != 0 && g_pressureGuardActive.load(std::memory_order_relaxed) != 0) ||
         (deadline != 0 && GetTickCount64() < deadline)) {
         g_tlsAnimResumePending = true;
         return true;
@@ -2643,6 +2671,16 @@ extern "C" void HookFrameLimiterWait(FrameLimiterObj* fl, uint8_t /*bSleep*/) {
         if (frameUs >= 100.0 && frameUs <= 1000000.0) {
             g_lastFrameUs.store(static_cast<int64_t>(frameUs), std::memory_order_relaxed);
             g_frameRing.Push(static_cast<float>(frameUs));
+            // Evaluate once per actual frame, not per rendered entity. No sleep or FPS cap.
+            static thread_local AnimPressureState pressure;
+            const uint64_t hudUntil = g_worldHudUntilMs.load(std::memory_order_relaxed);
+            const bool hudActive = hudUntil != 0 && GetTickCount64() < hudUntil;
+            const bool guardEnabled = hudActive && g_pressureGuardEnabled.load(std::memory_order_relaxed) != 0;
+            const LONG nextPressure = pressure.Update(frameUs, g_currentFps.load(std::memory_order_relaxed), guardEnabled) ? 1 : 0;
+            const LONG oldPressure = g_pressureGuardActive.exchange(nextPressure, std::memory_order_relaxed);
+            if (oldPressure != nextPressure) g_pressureTransitions.fetch_add(1, std::memory_order_relaxed);
+            // Real HUD lease makes hitch telemetry independent of whether interpolation is currently bypassed.
+            if (hudActive) g_inGameplay.store(1, std::memory_order_release);
 
             // Promote to active gameplay ONLY on genuine 3D world activity (prevents Main Menu animated
             // puppet â€” orientMode=8, pos240=0, spatial=0 â€” from triggering gameplay throttling/hitch logs).
@@ -2859,6 +2897,24 @@ int LuaHyperSmoothSetSkeletal(void* L) {
     return 1;
 }
 
+int LuaHyperSmoothSetWorldHudActive(void* L) {
+    if (!g_luaToBoolean || !g_luaPushBoolean) return 0;
+    const bool active = g_luaToBoolean(L, 1) != 0;
+    g_worldHudUntilMs.store(active ? GetTickCount64() + 1500ULL : 0ULL, std::memory_order_relaxed);
+    g_luaPushBoolean(L, 1); return 1;
+}
+int LuaHyperSmoothSetPressureGuard(void* L) {
+    if (!g_luaToBoolean || !g_luaPushBoolean) return 0;
+    g_pressureGuardEnabled.store(g_luaToBoolean(L, 1) ? 1 : 0, std::memory_order_relaxed);
+    g_luaPushBoolean(L, 1); return 1;
+}
+int LuaHyperSmoothGetPressureGuard(void* L) {
+    if (!g_luaPushBoolean || !g_luaPushNumber) return 0;
+    g_luaPushBoolean(L, g_pressureGuardEnabled.load(std::memory_order_relaxed) != 0);
+    g_luaPushBoolean(L, g_pressureGuardActive.load(std::memory_order_relaxed) != 0);
+    g_luaPushNumber(L, static_cast<double>(g_pressureTransitions.load(std::memory_order_relaxed)));
+    return 3;
+}
 int LuaHyperSmoothSetPlacementGuard(void* L) {
     if (!g_luaToBoolean || !g_luaPushBoolean) return 0;
     const bool active = g_luaToBoolean(L, 1) != 0;
@@ -4215,7 +4271,7 @@ int LuaHyperSmoothGetSimTickRate(void* L) {
 
 int LuaHyperSmoothVersion(void* L) {
     if (!g_luaPushString) return 0;
-    g_luaPushString(L, "DST-HyperSmooth/2.5.1-qa");
+    g_luaPushString(L, "DST-HyperSmooth/2.5.2-qa");
     return 1;
 }
 
@@ -4228,6 +4284,9 @@ void RegisterHyperSmoothLuaApi(void* L) {
     reg("HyperSmooth_SetFps", &LuaHyperSmoothSetFps);
     reg("HyperSmooth_SetSkeletal", &LuaHyperSmoothSetSkeletal);
     reg("HyperSmooth_SetPlacementGuard", &LuaHyperSmoothSetPlacementGuard);
+    reg("HyperSmooth_SetWorldHudActive", &LuaHyperSmoothSetWorldHudActive);
+    reg("HyperSmooth_SetPressureGuard", &LuaHyperSmoothSetPressureGuard);
+    reg("HyperSmooth_GetPressureGuard", &LuaHyperSmoothGetPressureGuard);
     reg("HyperSmooth_GetPlacementGuard", &LuaHyperSmoothGetPlacementGuard);
     reg("HyperSmooth_SetWorldInterp", &LuaHyperSmoothSetWorldInterp);
     reg("HyperSmooth_GetStatus", &LuaHyperSmoothGetStatus);
@@ -4248,6 +4307,8 @@ void HookLuaOpenLibs(void* L) {
     // unconditionally resets Client SimTick back to vanilla 30Hz so 60Hz can NEVER leak,
     // and temporarily unlocks unlimited Texture Streaming upload speed during loading screens!
     g_inGameplay.store(0, std::memory_order_release);
+    g_worldHudUntilMs.store(0, std::memory_order_relaxed);
+    g_pressureGuardActive.store(0, std::memory_order_relaxed);
     g_vmBaseInterpFrames.store(InterlockedCompareExchange64(&g_animInterpFrames, 0, 0), std::memory_order_relaxed);
     g_vmBaseWorldPos.store(InterlockedCompareExchange64(&g_worldPosInterpCount, 0, 0), std::memory_order_relaxed);
     g_vmBaseSpatialQueries.store(InterlockedCompareExchange64(&g_clientSpatialQueries, 0, 0), std::memory_order_relaxed);
@@ -4542,7 +4603,7 @@ DWORD WINAPI WorkerProc(LPVOID) {
     if (FILE* f = _wfopen(g_logPath.c_str(), L"w")) fclose(f);
     ReleaseSRWLockExclusive(&g_logLock);
 
-    LogMsg("Desbloquear QPS QA 1.0.6 (RTSS Pacer + mimalloc + Boss Anti-Hitch + Player-First Eye-Care Visual Fidelity) loaded.");
+    LogMsg("Desbloquear QPS QA 1.0.7 R2 (adaptive render pressure guard) loaded.");
 
     // Initialize QPC frequency scale BEFORE installing any timing/pacer/GC/anim hooks
     {
