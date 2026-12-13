@@ -1,5 +1,5 @@
-# Previa 1.0.7 R6 - NAO PUBLICAR
+# Previa 1.0.7 R7 - NAO PUBLICAR
 
-R6 substitui apenas a candidata de trabalho. R5 permanece recuperavel no commit `7bf73486352dd7773ebad541307ea440280a875d`. O ZIP Workshop permanece identico a R5. DLL e instaladores mudaram; consultar manifest-1.0.7-R6.json.
+R6 permanece recuperavel no commit 4440e69d267733e734500d4a828c7e1711876c73. Workshop byte a byte identica. DLL e instaladores atualizados; consultar manifest-1.0.7-R7.json.
 
-PRE_QA_NO_GO / RELEASE_NO_GO: testes isolados nao substituem o cliente grafico do DST, auditoria dinamica e autorizacao. Downloads da previa desativados. A versao publica 1.0.6 nao foi alterada.
+PRE_QA_NO_GO / RELEASE_NO_GO. Sem homologacao grafica ou liberacao do site publico. Versao publica 1.0.6 preservada.

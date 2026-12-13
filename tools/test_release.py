@@ -62,7 +62,7 @@ pe=struct.unpack_from("<I",raw,0x3C)[0]
 assert raw[pe:pe+4]==b"PE\x00\x00"
 assert struct.unpack_from("<H",raw,pe+4)[0]==0x8664
 sha=hashlib.sha256(raw).hexdigest()
-assert sha=="bbf1fbee1ee981cb7013f35c80fd2c25b098772d239e280431d7569b93204188",sha
+assert sha=="66b39fb51d8e530a7aeadb104ae34dcafc9b54e29a2ca2a495da05e394a6677a",sha
 cpp=(ROOT/"native_plugin"/"dinput8.cpp").read_text(encoding="utf-8")
 assert "HookHsEglSwapInterval" in cpp
 assert "FastInterpGetFrameUI" not in cpp, "UIAnim meters must keep native frames"

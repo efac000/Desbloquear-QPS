@@ -44,6 +44,12 @@ with tempfile.TemporaryDirectory(prefix="QPS QA ") as temp:
     run(b'ATUALIZADO COM SUCESSO')
     assert dll.read_bytes()==current and ini.read_bytes()==custom
     run(b'JA ESTA ATUALIZADO')
+    r6 = subprocess.check_output(['git','show','4440e69d267733e734500d4a828c7e1711876c73:bin64/dinput8.dll'],cwd=ROOT)
+    assert sha(r6) == "bbf1fbee1ee981cb7013f35c80fd2c25b098772d239e280431d7569b93204188"
+    dll.write_bytes(r6)
+    run(b'ATUALIZADO COM SUCESSO')
+    assert dll.read_bytes()==current and ini.read_bytes()==custom
+    run(b'JA ESTA ATUALIZADO')
     dll.write_bytes(old)
     ini.unlink()
     ini.mkdir()  # fail after DLL replacement, verify rollback
@@ -75,4 +81,4 @@ with tempfile.TemporaryDirectory(prefix="QPS QA ") as temp:
     dll.unlink()
     run(b'INSTALADO COM SUCESSO')
     assert dll.read_bytes()==current and ini.read_bytes()==(ROOT/'bin64/dst_fps.ini').read_bytes()
-    print('PASS 1.0.6 and R5 -> R6, custom INI, repeat, rollback, corrupt DLL/INI, locked DLL, clean')
+    print('PASS 1.0.6, R5 and R6 -> R7, custom INI, repeat, rollback, corrupt DLL/INI, locked DLL, clean')

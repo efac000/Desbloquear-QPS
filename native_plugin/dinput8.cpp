@@ -626,26 +626,38 @@ bool GetTextSection(uint8_t*& outStart, size_t& outSize) {
 }
 
 uint8_t* FindPatternInText(uint8_t* start, size_t size, const uint8_t* sig, size_t sigLen) {
-    if (!start || size < sigLen) return nullptr;
+    if (!start || !sig || sigLen == 0 || size < sigLen) return nullptr;
+    uint8_t* hit = nullptr;
     for (size_t off = 0; off <= size - sigLen; ++off) {
         if (start[off] == sig[0] && memcmp(start + off, sig, sigLen) == 0) {
-            return start + off;
+            if (hit) return nullptr;
+            hit = start + off;
         }
     }
-    return nullptr;
+    return hit;
 }
 
 uint8_t* FindMaskedPatternInText(uint8_t* start, size_t size, const uint8_t* sig, const char* mask, size_t sigLen) {
-    if (!start || size < sigLen) return nullptr;
+    if (!start || !sig || !mask || sigLen == 0 || size < sigLen || strlen(mask) != sigLen) return nullptr;
+    bool hasFixed = false;
+    for (size_t j = 0; j < sigLen; ++j) {
+        if (mask[j] == 'x') hasFixed = true;
+        else if (mask[j] != '?') return nullptr;
+    }
+    if (!hasFixed) return nullptr;
+    uint8_t* hit = nullptr;
     for (size_t off = 0; off <= size - sigLen; ++off) {
         if (mask[0] == 'x' && start[off] != sig[0]) continue;
         bool ok = true;
         for (size_t j = 1; j < sigLen; ++j) {
             if (mask[j] == 'x' && start[off + j] != sig[j]) { ok = false; break; }
         }
-        if (ok) return start + off;
+        if (ok) {
+            if (hit) return nullptr;
+            hit = start + off;
+        }
     }
-    return nullptr;
+    return hit;
 }
 
 uint8_t* ResolveRel32Call(uint8_t* callInstr) {
@@ -2790,12 +2802,20 @@ bool SetClientSimTickRate(int hz) {
     const float newF = 1.0f / static_cast<float>(hz);
     const double newD = 1.0 / static_cast<double>(hz);
 
-    if (!PatchClientFloatProtected(g_clientSimTickFloatPtr, newF)) return false;
-
-    DWORD oldD = 0, dummy = 0;
-    if (!VirtualProtect(g_clientSimTickDoublePtr, sizeof(double), PAGE_READWRITE, &oldD)) return false;
+    // Acquire BOTH primary permissions before changing either clock constant.
+    // Restore in reverse order: both constants can reside on the same page.
+    DWORD oldF = 0, oldD = 0, dummy = 0;
+    if (!VirtualProtect(g_clientSimTickFloatPtr, sizeof(float), PAGE_READWRITE, &oldF)) return false;
+    if (!VirtualProtect(g_clientSimTickDoublePtr, sizeof(double), PAGE_READWRITE, &oldD)) {
+        if (!VirtualProtect(g_clientSimTickFloatPtr, sizeof(float), oldF, &dummy))
+            LogMsg("[SIMTICK] Failed to restore primary float page protection (no clock write).");
+        return false;
+    }
+    *g_clientSimTickFloatPtr = newF;
     *g_clientSimTickDoublePtr = newD;
-    VirtualProtect(g_clientSimTickDoublePtr, sizeof(double), oldD, &dummy);
+    const bool restoredD = VirtualProtect(g_clientSimTickDoublePtr, sizeof(double), oldD, &dummy) != 0;
+    const bool restoredF = VirtualProtect(g_clientSimTickFloatPtr, sizeof(float), oldF, &dummy) != 0;
+    if (!restoredD || !restoredF) LogMsg("[SIMTICK] Primary clock changed; page protection restore failed.");
 
     // Patch ALL secondary exclusive mTick*(1/30) subsystems (AnimRenderer shader time, PathFinder, EntityMgr, LightWatcher)
     int extras = 0;
@@ -3080,6 +3100,8 @@ static void HookClientSpatialQuery(void* grid, const float* posXZ, float radius,
     const auto* cells_end   = *reinterpret_cast<const ClientSpatialCell* const*>(gbytes + 0x10);
     const float cell_size   = *reinterpret_cast<const float*>(gbytes + 0x38);
     if (!cells_begin || cells_begin >= cells_end || !std::isfinite(cell_size) || cell_size <= 0.0f) {
+        // Unknown or empty layout: defer to the original engine contract.
+        if (orig) orig(grid, posXZ, radius, visitor);
         return;
     }
 
@@ -4344,6 +4366,7 @@ void HookLuaOpenLibs(void* L) {
     // and temporarily unlocks unlimited Texture Streaming upload speed during loading screens!
     g_inGameplay.store(0, std::memory_order_release);
     g_worldHudUntilMs.store(0, std::memory_order_relaxed);
+    g_placementGuardUntilMs.store(0, std::memory_order_relaxed);
     g_pressureGuardActive.store(0, std::memory_order_relaxed);
     g_vmBaseInterpFrames.store(InterlockedCompareExchange64(&g_animInterpFrames, 0, 0), std::memory_order_relaxed);
     g_vmBaseWorldPos.store(InterlockedCompareExchange64(&g_worldPosInterpCount, 0, 0), std::memory_order_relaxed);

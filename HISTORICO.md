@@ -1,3 +1,10 @@
+# 1.0.7 R7 - candidata nativa, 13/12/2026
+
+- Inicializacao: assinaturas ambiguas ou malformadas nao autorizam hooks.
+- Simulacao: valida permissoes das duas constantes primarias antes de escrever; limpa a protecao de posicionamento quando muda a VM.
+- Consultas espaciais: layout vazio ou invalido recorre a rotina original.
+- Testes isolados aprovados. Sem homologacao no DST; PRE_QA_NO_GO / RELEASE_NO_GO.
+
 # 1.0.7 R6 - candidata nativa, 13/12/2026
 
 - Inicializacao: recusa aplicar patches se a captura de threads enumeradas estiver incompleta; coleta handles antes de suspender e libera recursos apos retomar. Tentativas limitadas.
