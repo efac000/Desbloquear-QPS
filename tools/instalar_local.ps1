@@ -55,7 +55,7 @@ if (Get-Process -Name "dontstarve*" -ErrorAction SilentlyContinue) {
 $iniEsperado = "4aafd57d7bf4eb8262b4ea00484b1c91454fb1f2294059db21b5c416e18e34bc"
 if ((Get-FileHash -LiteralPath $iniOrigem -Algorithm SHA256).Hash -ne $iniEsperado) {throw "INI do pacote invalido."}
 $hashPacote = (Get-FileHash -LiteralPath $dllOrigem -Algorithm SHA256).Hash
-  if ($hashPacote -ne "c3861a7b6e85d255655fe8f80054575f5b0e149b3452ad1342650061b68e6bc3") { throw "DLL do pacote invalida. Baixe novamente o ZIP oficial; nenhum arquivo foi alterado." }
+  if ($hashPacote -ne "bbf1fbee1ee981cb7013f35c80fd2c25b098772d239e280431d7569b93204188") { throw "DLL do pacote invalida. Baixe novamente o ZIP oficial; nenhum arquivo foi alterado." }
 $dllExistia = Test-Path -LiteralPath $dllDestino -PathType Leaf
 $iniExistia = Test-Path -LiteralPath $iniDestino -PathType Leaf
 $modExistia = Test-Path -LiteralPath $modDestino -PathType Container
@@ -76,7 +76,7 @@ if ($SomenteDLL) {
     Write-Host "Mod local: $modDestino"
     Write-Host "Desative variantes antigas do HyperSmooth/Café Smooth pelo menu do DST."
 }
-if ($dllExistia -and !$mesmaDLL -and $hashAnterior -ne "2fb50ae2a8a16bf96b238b09de02b209cc113aef2760dfb383643950e642765e" -and $hashAnterior -ne "080AD8F4AA5A25A2DF8EDE6B4E9AF1B20CCFCDC1033B6AC4E10BA13F5A8D50B4" -and $hashAnterior -ne "9062d7198d3791958c74ae96a9bfdf4e80e1df82e40d7973cacd10308d0863dd" -and $hashAnterior -ne "64d47e0188734069535b9d0b4de70099ac7caf377ba78b8e3c58d2d3884eb5c8" -and $hashAnterior -ne "c822dfabfac32ce98076a62e532963ca15b8d1e2144033c06330aacd2fac9292" -and $hashAnterior -ne "419808f60a1054676a183da0a097a1f3f91a75481df5b3a6dd692379bbed97c3" -and $hashAnterior -ne "ac60fd192f0fc8632b9c06c1ff7d8bf1afadf00151695ce0920ee77a99f949d5" -and $hashAnterior -ne "2a8182e848a06ad4a42e474a0b10e181a94243b7cf1c5675db454547b9e0b788" -and $hashAnterior -ne "1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2" -and $hashAnterior -ne "3debcd030045fd8620788691e20a4a6f9d0fd78e7e6e4e04f6fe26404e5d8e3a" -and $hashAnterior -ne "c78d645d1a0925fb82d73dab09e9129370f0f06dc28875ea284a3c6fea587a02" -and !$PermitirOutraDLL) {
+if ($dllExistia -and !$mesmaDLL -and $hashAnterior -ne "2fb50ae2a8a16bf96b238b09de02b209cc113aef2760dfb383643950e642765e" -and $hashAnterior -ne "080AD8F4AA5A25A2DF8EDE6B4E9AF1B20CCFCDC1033B6AC4E10BA13F5A8D50B4" -and $hashAnterior -ne "9062d7198d3791958c74ae96a9bfdf4e80e1df82e40d7973cacd10308d0863dd" -and $hashAnterior -ne "64d47e0188734069535b9d0b4de70099ac7caf377ba78b8e3c58d2d3884eb5c8" -and $hashAnterior -ne "c822dfabfac32ce98076a62e532963ca15b8d1e2144033c06330aacd2fac9292" -and $hashAnterior -ne "419808f60a1054676a183da0a097a1f3f91a75481df5b3a6dd692379bbed97c3" -and $hashAnterior -ne "ac60fd192f0fc8632b9c06c1ff7d8bf1afadf00151695ce0920ee77a99f949d5" -and $hashAnterior -ne "2a8182e848a06ad4a42e474a0b10e181a94243b7cf1c5675db454547b9e0b788" -and $hashAnterior -ne "1f80416e7e624dec0d5054b2f94f8dc16ba906a01a3f0703791ce1439cc668c2" -and $hashAnterior -ne "3debcd030045fd8620788691e20a4a6f9d0fd78e7e6e4e04f6fe26404e5d8e3a" -and $hashAnterior -ne "c78d645d1a0925fb82d73dab09e9129370f0f06dc28875ea284a3c6fea587a02" -and $hashAnterior -ne "c3861a7b6e85d255655fe8f80054575f5b0e149b3452ad1342650061b68e6bc3" -and !$PermitirOutraDLL) {
     Write-Host "Já existe uma DLL diferente no jogo: $hashAnterior" -ForegroundColor Yellow
     Write-Host "Nova DLL: $hashPacote" -ForegroundColor Yellow
     throw "Conflito de DLL. Verifique o arquivo e, somente se autorizado, use -PermitirOutraDLL."

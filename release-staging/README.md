@@ -1,7 +1,5 @@
-# Prévia 1.0.7 R5
+# Previa 1.0.7 R6 - NAO PUBLICAR
 
-A página em index.html mantém desativados os quatro downloads de prévia. docs/index.html contém os destinos planejados e está somente na branch de QA. A versão pública continua em 1.0.6.
+R6 substitui apenas a candidata de trabalho. R5 permanece recuperavel no commit `7bf73486352dd7773ebad541307ea440280a875d`. O ZIP Workshop permanece identico a R5. DLL e instaladores mudaram; consultar manifest-1.0.7-R6.json.
 
-Antes de promover, exigir validação em jogo, os dois gates, autorização, assets conferidos por SHA-256 e respostas HTTP válidas. Só depois substituir o aviso de prévia e conferir a página estável. Não reutilizar o pacote R4. Para reversão, utilizar o pacote estável 1.0.6 de origem verificada e restaurar a cópia do INI pessoal.
-
-O instalador não faz download. É preciso extrair o ZIP da DLL inteiro. A ausência de arquivo ou a divergência de hash deve interromper a instalação. Os testes Windows são feitos em pastas fictícias.
+PRE_QA_NO_GO / RELEASE_NO_GO: testes isolados nao substituem o cliente grafico do DST, auditoria dinamica e autorizacao. Downloads da previa desativados. A versao publica 1.0.6 nao foi alterada.

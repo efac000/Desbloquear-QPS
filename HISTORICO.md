@@ -1,3 +1,8 @@
+# 1.0.7 R6 - candidata nativa, 13/12/2026
+
+- Inicializacao: recusa aplicar patches se a captura de threads enumeradas estiver incompleta; coleta handles antes de suspender e libera recursos apos retomar. Tentativas limitadas.
+- Testes em processo isolado, nao homologacao do DST. R5 preservada no commit anterior. PRE_QA_NO_GO / RELEASE_NO_GO.
+
 # 1.0.7 R5 - candidata de 13/12/2026
 
 - A prévia de placas e construções aciona a proteção transitória da interpolação. A renovação expira sem HUD e respeita a opção manual. Em quadros lentos a proteção adaptativa de R2 pode suspender temporariamente a interpolação opcional.

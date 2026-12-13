@@ -1,7 +1,7 @@
 """Local reversible native QA profiles. Never downloads, kills, or starts DST."""
 from pathlib import Path
 import argparse, csv, hashlib, json, os, re, subprocess, sys, uuid
-KNOWN="c3861a7b6e85d255655fe8f80054575f5b0e149b3452ad1342650061b68e6bc3"
+KNOWN="bbf1fbee1ee981cb7013f35c80fd2c25b098772d239e280431d7569b93204188"
 DEFAULT=Path(r"C:\Program Files (x86)\Steam\steamapps\common\Don't Starve Together")
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def guard():

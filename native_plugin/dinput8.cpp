@@ -685,61 +685,95 @@ struct PendingCodePatch {
 struct SuspendedThreadInfo {
     HANDLE handle = nullptr;
     uintptr_t rip = 0;
+    bool suspended = false;
 };
 
-// Cold-start RAII thread freezer: suspends sibling threads & captures RIP so .text patching
-// can NEVER tear an instruction currently being executed by the main game thread.
+// Cold-start best-effort freeze of the enumerated sibling threads. An incomplete
+// snapshot/context is never permission to write code. New threads created after
+// the snapshot remain a limitation; this is not a process-wide quiescence proof.
 class ThreadFreezeGuard {
 public:
     ThreadFreezeGuard() {
-        DWORD selfPid = GetCurrentProcessId();
-        DWORD selfTid = GetCurrentThreadId();
+        const DWORD selfPid = GetCurrentProcessId();
+        const DWORD selfTid = GetCurrentThreadId();
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
         if (snap == INVALID_HANDLE_VALUE) return;
         THREADENTRY32 te{};
         te.dwSize = sizeof(te);
+        bool enumerated = false;
+        bool sawSelf = false;
         if (Thread32First(snap, &te)) {
-            do {
-                if (te.th32OwnerProcessID == selfPid && te.th32ThreadID != selfTid) {
-                    HANDLE ht = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
-                                           FALSE, te.th32ThreadID);
-                    if (ht) {
-                        if (SuspendThread(ht) != static_cast<DWORD>(-1)) {
-                            CONTEXT ctx{};
-                            ctx.ContextFlags = CONTEXT_CONTROL;
-                            uintptr_t rip = 0;
-                            if (GetThreadContext(ht, &ctx)) {
-                                rip = static_cast<uintptr_t>(ctx.Rip);
-                            }
-                            threads_.push_back({ht, rip});
-                        } else {
+            for (;;) {
+                if (te.dwSize < sizeof(te)) break;
+                if (te.th32OwnerProcessID == selfPid) {
+                    if (te.th32ThreadID == selfTid) {
+                        sawSelf = true;
+                    } else {
+                        if (count_ == kMaxThreads) break;
+                        HANDLE ht = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                                               FALSE, te.th32ThreadID);
+                        if (!ht) break;
+                        // A thread ID may have been reused since the snapshot.
+                        if (GetProcessIdOfThread(ht) != selfPid) {
                             CloseHandle(ht);
+                            break;
                         }
+                        threads_[count_++].handle = ht;
                     }
                 }
-            } while (Thread32Next(snap, &te));
+                te.dwSize = sizeof(te);
+                if (!Thread32Next(snap, &te)) {
+                    enumerated = GetLastError() == ERROR_NO_MORE_FILES;
+                    break;
+                }
+            }
         }
         CloseHandle(snap);
+        if (!enumerated || !sawSelf) return;
+
+        // All handle collection/storage is complete before suspending any thread.
+        // No vector growth, heap allocation, logging or handle discovery here.
+        for (size_t i = 0; i < count_; ++i) {
+            auto& t = threads_[i];
+            if (SuspendThread(t.handle) == static_cast<DWORD>(-1)) return;
+            t.suspended = true;
+            CONTEXT ctx{};
+            ctx.ContextFlags = CONTEXT_CONTROL;
+            if (!GetThreadContext(t.handle, &ctx) || !ctx.Rip) return;
+            t.rip = static_cast<uintptr_t>(ctx.Rip);
+        }
+        ready_ = true;
     }
+
+    ThreadFreezeGuard(const ThreadFreezeGuard&) = delete;
+    ThreadFreezeGuard& operator=(const ThreadFreezeGuard&) = delete;
 
     ~ThreadFreezeGuard() {
-        for (auto& t : threads_) {
-            ResumeThread(t.handle);
-            CloseHandle(t.handle);
+        for (size_t i = count_; i > 0; --i) {
+            auto& t = threads_[i - 1];
+            if (t.suspended) ResumeThread(t.handle);
         }
+        for (size_t i = 0; i < count_; ++i) CloseHandle(threads_[i].handle);
     }
 
+    bool Ready() const { return ready_; }
+
     bool AnyRipNear(uint8_t* addr, size_t len) const {
+        if (!ready_) return true;
         uintptr_t lo = reinterpret_cast<uintptr_t>(addr) - 16;
         uintptr_t hi = reinterpret_cast<uintptr_t>(addr) + len + 16;
-        for (const auto& t : threads_) {
+        for (size_t i = 0; i < count_; ++i) {
+            const auto& t = threads_[i];
             if (t.rip >= lo && t.rip <= hi) return true;
         }
         return false;
     }
 
 private:
-    std::vector<SuspendedThreadInfo> threads_;
+    static constexpr size_t kMaxThreads = 1024;
+    SuspendedThreadInfo threads_[kMaxThreads]{};
+    size_t count_ = 0;
+    bool ready_ = false;
 };
 
 void ApplyPendingPatchesSafely(std::vector<PendingCodePatch>& patches) {
@@ -753,12 +787,14 @@ void ApplyPendingPatchesSafely(std::vector<PendingCodePatch>& patches) {
             ThreadFreezeGuard freeze;
             for (auto& p : patches) {
                 if (p.applied || !p.addr || p.len == 0) continue;
-                if (freeze.AnyRipNear(p.addr, p.len)) {
+                if (!freeze.Ready() || freeze.AnyRipNear(p.addr, p.len)) {
                     anyRemaining = true;
                     continue;
                 }
                 if (WriteCodeBytes(p.addr, p.bytes, p.len)) {
                     p.applied = true;
+                } else {
+                    anyRemaining = true;
                 }
             }
         }
@@ -770,7 +806,7 @@ void ApplyPendingPatchesSafely(std::vector<PendingCodePatch>& patches) {
         if (p.applied) {
             if (!p.logMsg.empty()) LogMsg("%s", p.logMsg.c_str());
         } else {
-            LogMsg("SKIPPED patch @ %p (RIP collision or VirtualProtect failed; fail-closed)", static_cast<void*>(p.addr));
+            LogMsg("SKIPPED patch @ %p (incomplete thread capture, RIP collision or VirtualProtect failed; fail-closed)", static_cast<void*>(p.addr));
             if (p.ownedExecPage) {
                 VirtualFree(p.ownedExecPage, 0, MEM_RELEASE);
                 p.ownedExecPage = nullptr;

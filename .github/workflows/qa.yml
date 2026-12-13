@@ -112,7 +112,10 @@ jobs:
           exit 0
       - name: Atualização e reversão no Windows
         shell: powershell
-        run: python tools/qa/installer_matrix.py
+        run: |
+          git fetch --depth=1 origin 7bf73486352dd7773ebad541307ea440280a875d
+          if ($LASTEXITCODE) { throw "Falha ao recuperar DLL de regressao R5" }
+          python tools/qa/installer_matrix.py
 
       - name: Descoberta em bibliotecas fictícias
         shell: powershell
@@ -137,6 +140,8 @@ jobs:
           if ((g++ -dumpfullversion) -ne '16.2.0') { throw "Compilador divergente" }
           g++ --version
           ./tools/build_native.ps1
+          python tools/qa/test_native_thread_freeze.py
+          if ($LASTEXITCODE) { throw "Falha na regressao nativa de threads" }
           g++ -std=c++20 -O2 "-Ithird_party/mimalloc-2.1.7/include" tools/test_qps_mimalloc.cpp .build/mimalloc_static.o -o .build/alloc.exe -lpsapi -lbcrypt -ladvapi32
           if ($LASTEXITCODE) { throw "Falha no link do teste mimalloc" }
           & ./.build/alloc.exe

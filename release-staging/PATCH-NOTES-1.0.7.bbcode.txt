@@ -18,6 +18,7 @@
 [list]
 [*]Corrigido o controle dos elementos de animação em modelos com até 512 elementos.
 [*]Em sequências de quadros lentos, a proteção adaptativa pode suspender temporariamente a interpolação opcional. Ela permite retomá-la quando o tempo dos quadros se estabiliza.
+[*]A DLL deixa de aplicar patches quando a captura das threads enumeradas falha. As tentativas sao limitadas, sem alterar as opcoes de FPS.
 [*]As opções de FPS acima de 144 continuam disponíveis.
 [/list]
 
