@@ -144,4 +144,7 @@ jobs:
           $dist=(Get-FileHash bin64/dinput8.dll).Hash
           $built=(Get-FileHash .build/dinput8-built.dll).Hash
           Write-Host "Distribuida=$dist atual=$built"
-          if ($dist -ne $built) { throw "A DLL recompilada difere da candidata arquivada" }
+          if ($dist -ne $built) {
+            python tools/qa/compare_pe.py
+            throw "A DLL recompilada difere da candidata arquivada"
+          }

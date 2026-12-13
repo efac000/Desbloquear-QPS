@@ -43,7 +43,8 @@ Check-LastExit "mimalloc"
 & g++ "-std=c++20" @common "-fno-exceptions" "-fno-rtti" "-I$native" "-I$ld" "-I$mi\include" -c "$native\dinput8.cpp" -o "$build\cafe_smooth.o"
 Check-LastExit "codigo nativo"
 $out = Join-Path $build "dinput8-built.dll"
-& g++ -shared "-O3" "-s" "-Wl,--no-insert-timestamp" "-static" "-static-libgcc" "-static-libstdc++" -o $out "$build\cafe_smooth.o" "$build\mimalloc_static.o" "$build\ld_utils.o" "$build\ld_cpu.o" "$build\ld_decomp.o" "$native\dinput8.def" -lwinmm -lshell32 -lole32 -ladvapi32 -lbcrypt -lpsapi
+# Pin the preferred PE image base of archived R2 across build roots. Keep ASLR.
+& g++ -shared "-Wl,--image-base,0x2318f0000" "-O3" "-s" "-Wl,--no-insert-timestamp" "-static" "-static-libgcc" "-static-libstdc++" -o $out "$build\cafe_smooth.o" "$build\mimalloc_static.o" "$build\ld_utils.o" "$build\ld_cpu.o" "$build\ld_decomp.o" "$native\dinput8.def" -lwinmm -lshell32 -lole32 -ladvapi32 -lbcrypt -lpsapi
 Check-LastExit "link da DLL"
 Write-Host ("CANDIDATO: " + $out)
 Write-Host ("SHA256: " + (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash)

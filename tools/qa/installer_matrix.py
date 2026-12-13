@@ -51,6 +51,11 @@ with tempfile.TemporaryDirectory(prefix="QPS QA ") as temp:
         run(b'invalid',False)
         assert dll.read_bytes()==old and not ini.exists()
         f.write_bytes(original)
+    package = dist/'bin64/dinput8.dll'
+    package.rename(dist/'missing.dll')
+    run(b'Falta',False)
+    (dist/'missing.dll').rename(package)
+    assert dll.read_bytes()==old and not ini.exists()
     lock = subprocess.Popen(['powershell.exe','-NoProfile','-NonInteractive','-Command',
         "$f=[IO.File]::Open('dinput8.dll','Open','Read','Read');"
         "try{[Console]::WriteLine('LOCK');[void][Console]::ReadLine()}finally{$f.Dispose()}"],

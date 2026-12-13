@@ -1,3 +1,10 @@
+# 1.0.7 R5 - candidata de 13/12/2026
+
+- A prévia de placas e construções aciona a proteção transitória da interpolação. A renovação expira sem HUD e respeita a opção manual. Em quadros lentos a proteção adaptativa de R2 pode suspender temporariamente a interpolação opcional.
+- Geometric Placement 3.2.0 mantém o cursor original e processa a fila de marcadores por partes. Ocean Tree Range Indicator 1.0 revalida mudanças de posição no mesmo tick.
+- DLL R2 recuperada do arquivo R4. Pacote da Workshop separado do instalador. O BAT exige o cliente Windows x64, preserva o INI e verifica a origem e a cópia em estágio.
+- Sem aceite de desempenho da R5 em sessão real. Não publicar.
+
 # 1.0.6 - atualizacao (07/12/2026)
 
 - EGL: valida contexto, display e superficie atual; evita log em thread de render e invalida cache em falhas.
